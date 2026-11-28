@@ -37,10 +37,12 @@
 <main>
   <div class="scene"><img src="img/uniqorn-christmas/img/bg_desk.jpg" alt=""><div class="hero-box" id="heroBox"></div></div>
   <div class="notes">
-    <p><b>Айдл</b> — стартовая поза: рука лежит на подлокотнике, дышит, моргает, сапоги медленно покачиваются. Кресло не двигается.</p>
-    <p><b>Засыпает</b> — веки тяжелеют, голова клонится, засыпает и посапывает с открытым ртом, потом вздрагивает и просыпается.</p>
-    <p><b>На бонус</b> — рука поднимается (промежуточный кадр), поднимается через два промежуточных кадра, показывает на Buy Bonus, подмигивает, опускается. Тело не двигается.</p>
-    <p>В игре засыпание и указание иногда вставляются между циклами айдла.</p>
+    <p><b>Спит</b> — стартовое состояние: голова на груди, глаза закрыты, глубокое медленное дыхание. Кресло не двигается.</p>
+    <p><b>Просыпается</b> — всхрапывает, голова вскидывается, глаза приоткрываются, тяжело моргает.</p>
+    <p><b>Сонный</b> — сидит с тяжёлыми веками, медленно моргает, иногда клюёт носом и ловит себя.</p>
+    <p><b>На бонус</b> — рука поднимается через два промежуточных кадра, показывает на Buy Bonus, подмигивает, опускается. Тело не двигается.</p>
+    <p><b>Засыпает</b> — веки закрываются, голова опускается на грудь — обратно в сон.</p>
+    <p>В игре: спит; выигрыш будит его, он сидит сонный и иногда тыкает на бонус; 14 с без выигрышей — снова засыпает.</p>
   </div>
 </main>
 <canvas id="lab"></canvas>
@@ -48,7 +50,7 @@
 <script src="js/spine-engine.js?v=10"></script>
 <script>
 (async () => {
-  const VER = '17';
+  const VER = '18';
   const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
   const res = await SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER });
   const inst = res.createInstance();
@@ -56,13 +58,14 @@
   inst.fit = 1;
   inst.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
   stage.addBase(inst);
-  const A = [['idle', 'Айдл (луп)', true], ['sleep', 'Засыпает', false], ['point', 'На бонус', false]];
+  const A = [['asleep', 'Спит (луп)', true], ['wake', 'Просыпается', false], ['drowsy', 'Сонный (луп)', true], ['point', 'На бонус', false], ['doze', 'Засыпает', false]];
+  const NEXT = { wake: 'drowsy', point: 'drowsy', doze: 'asleep' };
   const tools = document.getElementById('tools');
   const buttons = [];
   const play = (name, loop) => {
     inst.skeleton.setToSetupPose();
     inst.play(name, loop);
-    if (!loop) inst.queue('idle', true, 0);
+    if (!loop) inst.queue(NEXT[name], true, 0);
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anim === name)));
   };
   for (const [name, label, loop] of A) {
@@ -72,7 +75,7 @@
     tools.appendChild(b); buttons.push(b);
   }
   inst.animationState.data.defaultMix = 0.25;
-  play('idle', true);
+  play('asleep', true);
   window.__hero = { inst, play };
   window.__seek = (name, t) => {
     inst.skeleton.setToSetupPose();

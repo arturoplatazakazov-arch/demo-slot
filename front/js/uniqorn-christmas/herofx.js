@@ -1,11 +1,15 @@
 // UNIQristmas — the hero (Santa-unicorn in the armchair) as Spine. Replaces the static
 // santa.png (#hero stays as the fallback while the skeleton loads / without WebGL).
-// Start pose: free arm resting (one breathing mesh); now and then he dozes off ('sleep') or
-// points at BUY BONUS ('point', drawn poses swapped in). Moods from slot.js are ignored.
+// He is asleep by default ('asleep' loop). A win wakes him ('wake') and he sits there sleepy
+// ('drowsy' loop); while awake he now and then points at BUY BONUS ('point', base game only).
+// After AWAKE_MS without a win he dozes off again ('doze') -> 'asleep'.
+// slot.js calls UXFX.hero(mood): 'cheer' (a winning cascade step) and 'anticipation' wake him.
 // Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '17';  // skeleton version
+  const VER = '18';
+  const AWAKE_MS = 14000;
+  const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
   const heroImg = document.getElementById('hero');
   if (!stageEl || !heroImg) return;
@@ -18,32 +22,47 @@
   try { stage = new SpineEngine.SpineStage(canvas); } catch (e) { canvas.remove(); return; }
 
   let inst = null;
-  // the hero only has an idle loop (the designer's pose breathing); moods from slot.js are ignored
-  function playIdle() {
-    inst.play('idle', true);
-  }
-  function setMood() {}
-
-  // between idle loops, now and then: he dozes off (sleep) or points at BUY BONUS (base game
-  // only) — never two extras in a row
+  let awakeUntil = 0;
+  let pointedLast = false;
   const isBase = () => {
     const screen = document.getElementById('screen');
     return !screen || screen.dataset.mode === 'base';
   };
-  let loops = 0;
-  let lastExtra = 0;
-  function onLoop(entry) {
-    if (entry.animation.name !== 'idle') return;
-    loops += 1;
-    if (loops - lastExtra < 2) return;
-    const r = Math.random();
-    let extra = null;
-    if (r < 0.22) extra = 'sleep';
-    else if (r < 0.5 && isBase()) extra = 'point';
-    if (!extra) return;
-    lastExtra = loops;
-    inst.play(extra, false);
-    inst.queue('idle', true, 0);
+  const current = () => {
+    const e = inst && inst.animationState.getCurrent(0);
+    return e && e.animation ? e.animation.name : '';
+  };
+
+  function wakeUp() {
+    if (!inst) return;
+    awakeUntil = performance.now() + AWAKE_MS;
+    const cur = current();
+    if (cur === 'asleep' || cur === 'doze') {
+      inst.play('wake', false);
+      inst.queue('drowsy', true, 0);
+    }
+  }
+
+  function setMood(mood) {
+    if (mood === 'cheer' || mood === 'anticipation') wakeUp();
+  }
+
+  // decisions are taken at the end of each sleepy loop
+  function onComplete(entry) {
+    const name = entry.animation.name;
+    if (name !== 'drowsy') return;
+    if (performance.now() > awakeUntil) {
+      inst.play('doze', false);
+      inst.queue('asleep', true, 0);
+      return;
+    }
+    if (!pointedLast && isBase() && Math.random() < POINT_CHANCE) {
+      pointedLast = true;
+      inst.play('point', false);
+      inst.queue('drowsy', true, 0);
+      return;
+    }
+    pointedLast = false;
   }
 
   SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER })
@@ -63,9 +82,9 @@
         this.skeleton.y = -(b.y + b.height / 2) * sc;
       };
       inst.animationState.data.defaultMix = 0.25;
-      inst.animationState.addListener({ complete: onLoop });
+      inst.animationState.addListener({ complete: onComplete });
       stage.addBase(inst);
-      playIdle();
+      inst.play('asleep', true);
       heroImg.style.visibility = 'hidden';
     })
     .catch((e) => console.warn('[uxfx] hero', e));
