@@ -724,3 +724,115 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   color: #fff3c9;
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7));
 }
+
+/* ---------- Room lights (js/uniqorn-christmas/decor.js) ---------- */
+/* The garland bulbs on the background tree glow and twinkle; the floor lamp's shade glows
+   and flickers now and then. Positions are stage px of each background picture. */
+.room-lights { left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.room-bulb {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 8%, var(--c) 22%, color-mix(in srgb, var(--c) 45%, transparent) 42%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: room-bulb 2s ease-in-out infinite;
+}
+@keyframes room-bulb {
+  0%, 100% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.85); }
+  50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1.25); }
+}
+.room-lamp {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 226, 150, 0.75) 0 18%, rgba(255, 190, 90, 0.35) 40%, rgba(255, 160, 60, 0.12) 58%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: room-lamp 7s linear infinite;
+}
+.room-lamp-pool {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 200, 120, 0.4), rgba(255, 170, 80, 0.12) 50%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: room-lamp 7s linear infinite;
+}
+/* steady warm light with an old bulb's stutter twice a loop */
+@keyframes room-lamp {
+  0%   { opacity: 0.85; }
+  20%  { opacity: 1; }
+  40%  { opacity: 0.88; }
+  55%  { opacity: 1; }
+  56%  { opacity: 0.35; }
+  57%  { opacity: 0.95; }
+  58.5%{ opacity: 0.5; }
+  60%  { opacity: 1; }
+  80%  { opacity: 0.9; }
+  86%  { opacity: 1; }
+  87%  { opacity: 0.55; }
+  88%  { opacity: 1; }
+  100% { opacity: 0.85; }
+}
+
+/* ---------- Popup decor (js/uniqorn-christmas/decor.js) ---------- */
+/* While a popup plate is up: fir branches with string lights from the top corners, snowdrifts
+   from the bottom ones. Above the dim (20) and the bottom bar (body-level, 20), under the
+   plates (30); the drifts stand on the bar's balance strip (--decor-bottom, set in JS). */
+.xmas-decor { inset: 0; z-index: 25; pointer-events: none; overflow: hidden; }
+.xmas-decor__piece {
+  position: absolute;
+  opacity: 0;
+  transition: transform 560ms cubic-bezier(0.34, 1.35, 0.5, 1), opacity 300ms ease;
+}
+.xmas-decor__inner { position: relative; width: 100%; }
+.xmas-decor__inner > img { display: block; width: 100%; height: auto; }
+.xmas-decor__piece.is-r .xmas-decor__inner { transform: scaleX(-1); }
+.xmas-decor__piece.is-branch { top: -1%; width: clamp(220px, min(46vw, 58vh), 640px); }
+.xmas-decor__piece.is-snow { bottom: var(--decor-bottom, 0px); width: clamp(240px, min(48vw, 60vh), 680px); }
+.xmas-decor__piece.is-l { left: -1%; }
+.xmas-decor__piece.is-r { right: -1%; }
+.xmas-decor__piece.is-branch.is-l { transform: translate(-45%, -55%) rotate(-8deg); transform-origin: 0 0; }
+.xmas-decor__piece.is-branch.is-r { transform: translate(45%, -55%) rotate(8deg); transform-origin: 100% 0; }
+.xmas-decor__piece.is-snow.is-l { transform: translate(-35%, 70%); }
+.xmas-decor__piece.is-snow.is-r { transform: translate(35%, 70%); }
+.xmas-decor.is-in .xmas-decor__piece { opacity: 1; transform: none; }
+.xmas-decor.is-in .xmas-decor__piece.is-snow { transition-delay: 80ms; }
+/* once in, the branches sway a little round their corner */
+/* (the sway layer wraps the mirrored one, so each side turns round its own top corner) */
+.xmas-decor.is-in .is-branch .xmas-decor__sway { animation: xmas-sway 3.6s ease-in-out infinite; transform-origin: 0 0; }
+.xmas-decor.is-in .is-branch.is-r .xmas-decor__sway { animation-name: xmas-sway-r; transform-origin: 100% 0; }
+@keyframes xmas-sway   { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes xmas-sway-r { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-1.6deg); } }
+.xmas-bulb {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 6%, var(--c) 20%, color-mix(in srgb, var(--c) 40%, transparent) 40%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: xmas-bulb 1.8s ease-in-out infinite;
+}
+@keyframes xmas-bulb {
+  0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(0.8); }
+  50%      { opacity: 1;   transform: translate(-50%, -50%) scale(1.2); }
+}
+.xmas-spark {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(90deg, transparent 46%, #fff 50%, transparent 54%),
+    linear-gradient(0deg, transparent 46%, #fff 50%, transparent 54%),
+    radial-gradient(circle, #fff 0 6%, rgba(200, 225, 255, 0.6) 14%, transparent 34%);
+  mix-blend-mode: screen;
+  animation: xmas-spark 2.2s ease-in-out infinite;
+}
+@keyframes xmas-spark {
+  0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+  50%      { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
+}
+@media (orientation: portrait) {
+  .xmas-decor__piece.is-snow { width: clamp(150px, 42vw, 320px); }
+  .xmas-decor__piece.is-branch { width: clamp(180px, 56vw, 420px); }
+}
