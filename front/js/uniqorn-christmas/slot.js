@@ -153,6 +153,13 @@ function symbolClip(info) {
   try { return h(info.cell, info.symbol) || null; } catch (err) { console.warn('fx symbol', err); return null; }
 }
 
+// The Spine idle loop of a WILD / SCATTER (js/uniqorn-christmas/symfx.js); a no-op for the rest.
+function startSymbolIdle(info) {
+  const h = window.UXFX && window.UXFX.symbolIdle;
+  if (!h || !info) return;
+  try { h(info.cell, info.symbol); } catch (err) { console.warn('fx idle', err); }
+}
+
 // Plays the clip with the DOM tile hidden; resolves at the end. A clip that bursts keeps the
 // tile hidden (the cell is about to be cleared); one that doesn't shows the tile again.
 async function playSymbolClip(info, clip, onBurst) {
@@ -165,7 +172,10 @@ async function playSymbolClip(info, clip, onBurst) {
     await wait(clip.ms);
   }
   clip.drop();
-  if (clip.boomMs == null) info.img.style.visibility = '';
+  if (clip.boomMs == null) {
+    info.img.style.visibility = '';
+    startSymbolIdle(info); // a scatter that celebrated goes back to its idle
+  }
 }
 
 // Bounds a stage of the cascade so one wedged animation can't hang the round.
@@ -210,6 +220,8 @@ function createCellNode(col, row, code) {
 
   const info = { row, col, symbol: code, cell, img, winLoopTimeout: null };
   cell.addEventListener('click', () => previewSymbolWin(info));
+  // WILD / SCATTER idle (Spine) once the cell is in the grid
+  requestAnimationFrame(() => startSymbolIdle(info));
   return info;
 }
 
@@ -242,7 +254,7 @@ function teardownCellInstances() {
       info.winLoopTimeout = null;
     }
     info.winToken = (info.winToken || 0) + 1;
-    info.cell.classList.remove('is-winning', 'is-arming', 'is-landing');
+    info.cell.classList.remove('is-winning');
     if (info.img && info.img.getAttribute('src')) info.img.style.visibility = '';
   }
 }
@@ -361,23 +373,15 @@ async function playScatterTriggerCelebration() {
 }
 
 // The little squash-and-settle a symbol does as it lands on its cell.
-function playLandBounce(info) {
-  if (!info) return;
-  info.cell.classList.remove('is-landing');
-  void info.cell.offsetWidth; // restart the keyframes
-  info.cell.classList.add('is-landing');
-  setTimeout(() => info.cell.classList.remove('is-landing'), LAND_BOUNCE_MS);
-}
+// Off: symbols only animate in Spine now (the landing squash was CSS).
+function playLandBounce() {}
 
-// One win pulse on a cell (the CSS stand-in for a symbol's "win" clip).
+// The beat a cell's win takes when it has no Spine clip (WebGL missing / art not loaded):
+// the CSS pulse that stood in for the clip is gone — symbols only animate in Spine — so this
+// is just the timing.
 function playWinPulse(info) {
-  info.cell.classList.remove('is-winning');
-  void info.cell.offsetWidth;
-  info.cell.classList.add('is-winning');
   fx('win', info);
-  return wait(WIN_PULSE_MS).then(() => {
-    info.cell.classList.remove('is-winning');
-  });
+  return wait(WIN_PULSE_MS);
 }
 
 // Dev-only: click a resting cell to loop-preview its win pulse. Not used by the
@@ -389,7 +393,8 @@ function previewSymbolWin(info) {
   }
   const token = (info.winToken = (info.winToken || 0) + 1);
   const playOnce = () => {
-    playWinPulse(info).then(() => {
+    const clip = symbolClip(info);
+    (clip ? playSymbolClip(info, clip).then(() => { info.img.style.visibility = ''; startSymbolIdle(info); }) : playWinPulse(info)).then(() => {
       if (token !== info.winToken) return;
       info.winLoopTimeout = setTimeout(() => {
         info.winLoopTimeout = null;
@@ -435,40 +440,19 @@ function setHeroMood(mood, holdMs = 0) {
 
 // --- Explosions -------------------------------------------------------------
 //
-// Sugar Galaxy plays two Spine VFX here (boom_standart when winning symbols
-// clear, boom_bomb when a bomb detonates). This theme has no skeletons, so the
-// blast is a DOM node: a white-hot flash, an expanding ring and a ring of
-// sparks, all CSS keyframes (see .boom in the stylesheet). Resolves when the
-// longest of them has finished, so the caller can sequence the drop after it.
-const BOOM_SPARK_COUNT = 10;
+// Every burst is the symbol's own Spine clip (symfx.js). Resolves when it has played out, so the
+// caller can sequence the drop after it.
 
 function spawnBoom(info, { bomb = false } = {}) {
-  const node = document.createElement('div');
-  node.className = bomb ? 'boom boom--bomb' : 'boom';
-
-  const flash = document.createElement('div');
-  flash.className = 'boom__flash';
-  node.appendChild(flash);
-
-  const ring = document.createElement('div');
-  ring.className = 'boom__ring';
-  node.appendChild(ring);
-
-  const spread = (bomb ? cellW * 1.0 : cellW * 0.62);
-  for (let i = 0; i < BOOM_SPARK_COUNT; i++) {
-    const spark = document.createElement('div');
-    spark.className = 'boom__spark';
-    // Deterministic fan (i/N of a full turn) with a small per-spark jitter, so
-    // the burst reads as a ring rather than a random cluster.
-    spark.style.setProperty('--a', `${(360 / BOOM_SPARK_COUNT) * i + (i % 2 ? 9 : -9)}deg`);
-    spark.style.setProperty('--d', `${spread * (0.7 + (i % 3) * 0.15)}px`);
-    node.appendChild(spark);
-  }
-
-  info.cell.appendChild(node);
+  // Spine only: a cell caught in a blast (or a win without its own clip) bursts with its own
+  // clip, started right before the burst; no clip -> the tile just goes.
   fx('boom', info, bomb);
-  const life = bomb ? BOMB_BOOM_MS : BOOM_MS;
-  return wait(life).then(() => node.remove());
+  const h = window.UXFX && window.UXFX.symbol;
+  let clip = null;
+  try { clip = h ? h(info.cell, info.symbol, { fromBurst: true }) : null; } catch (err) { clip = null; }
+  info.img.style.visibility = 'hidden';
+  if (!clip) return wait(bomb ? BOMB_BOOM_MS : BOOM_MS);
+  return wait(clip.ms).then(() => clip.drop());
 }
 
 // --- Cascade-banner (per-step "xN" + step win amount) ----------------------
@@ -728,13 +712,7 @@ async function celebrateStep(step, removedByCol) {
 
     setTimeout(() => Sound.playSfx('bombExplode'), BOMB_SFX_AFTER_START_MS);
 
-    for (const info of bombInfos) {
-      info.cell.classList.remove('is-arming');
-      void info.cell.offsetWidth;
-      info.cell.classList.add('is-arming');
-    }
     await wait(BOMB_ARM_MS);
-    for (const info of bombInfos) info.cell.classList.remove('is-arming');
 
     const blastInfos = new Set();
     for (const bomb of step.bombs_detonated) {
