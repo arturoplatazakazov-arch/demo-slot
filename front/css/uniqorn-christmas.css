@@ -574,8 +574,8 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 @media (orientation: portrait) {
   :root { --cell-w: 120px; --cell-h: 120px; }
   .stage { width: 780px; height: 1416px; }
-  /* bg_mob_ext.jpg: the 1416px room + 260px above and below (tall phones) */
-  .stage-bg { top: -260px; width: 780px; height: 1936px; }
+  /* bg_mob_ext.jpg: the 1416px room + 201px of ceiling above, 199px of floor below (tall phones) */
+  .stage-bg { top: -201px; width: 780px; height: 1816px; }
 
   .hero { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }
   .hero-spine { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }
