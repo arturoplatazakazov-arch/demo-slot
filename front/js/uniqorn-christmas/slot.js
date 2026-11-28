@@ -1244,7 +1244,9 @@ function updateStageScale() {
 // One room for both modes (the PSB's bonus group is empty) — the free spins
 // tint it in CSS. Separate files per device, like the frame.
 function bgSrcFor() {
-  return `${ASSET_ROOT}/img/${isMobileLayout() ? 'bg_mob.jpg' : 'bg_desk.jpg'}`;
+  // mobile: bg_mob_ext.jpg = the PSB room + 260px of ceiling / floor on each side, so tall
+  // phones see the room, not the blurred fill (scripts/uniqorn_christmas_bg_mob_ext.py)
+  return `${ASSET_ROOT}/img/${isMobileLayout() ? 'bg_mob_ext.jpg' : 'bg_desk.jpg'}`;
 }
 
 function frameSrcFor() {

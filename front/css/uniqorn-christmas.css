@@ -268,7 +268,10 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   -webkit-text-stroke: 2px #b4e90e;
   filter: drop-shadow(0 5px 0 #00540a) drop-shadow(0 6px 10px rgba(0, 18, 2, 0.9));
 }
-.multi-counter__value { top: 52%; }
+/* the green panel's centre is at 51% of the plate; Grinched sits its glyphs ~0.09em under the
+   line box's centre (deep font descent), so lift by that to centre the ink (+ a hair for the
+   drop shadow under it) */
+.multi-counter__value { top: calc(51% - 0.11em); }
 .fs-counter__value { top: 60%; font-size: 64px; }
 .fs-counter__label {
   position: absolute;
@@ -571,7 +574,8 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 @media (orientation: portrait) {
   :root { --cell-w: 120px; --cell-h: 120px; }
   .stage { width: 780px; height: 1416px; }
-  .stage-bg { width: 780px; height: 1416px; }
+  /* bg_mob_ext.jpg: the 1416px room + 260px above and below (tall phones) */
+  .stage-bg { top: -260px; width: 780px; height: 1936px; }
 
   .hero { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }
   .hero-spine { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }

@@ -33,7 +33,8 @@ const MUSIC_FILES = {
 const SFX_VOLUME = 0.7;
 const MUSIC_VOLUME = 0.35;
 
-let muted = localStorage.getItem('slot.muted') === '1';
+let muted = false;
+try { muted = localStorage.getItem('slot.muted') === '1'; } catch (e) { /* storage blocked */ }
 let currentMusic = null;
 let currentMusicKey = null;
 let musicUnlocked = false;
@@ -48,7 +49,7 @@ const AudioCtx = window.AudioContext || window.webkitAudioContext;
 const sfxCtx = AudioCtx ? new AudioCtx() : null;
 const sfxGain = sfxCtx ? sfxCtx.createGain() : null;
 if (sfxGain) {
-  sfxGain.gain.value = SFX_VOLUME;
+  sfxGain.gain.value = muted ? 0 : SFX_VOLUME;
   sfxGain.connect(sfxCtx.destination);
 }
 const sfxBuffers = {};
@@ -111,18 +112,32 @@ window.addEventListener('load', () => {
   }
 });
 
+// Muting PAUSES the music rather than zeroing its volume: iOS WebKit (Safari, and the
+// Telegram in-app browser on iPhone) ignores HTMLMediaElement.volume, so a volume-0 track
+// kept playing at full loudness there.
 function playMusic(key) {
   pendingMusicKey = key;
-  if (!musicUnlocked || currentMusicKey === key) return;
+  if (!musicUnlocked) return;
+  if (muted) {
+    stopMusic();
+    return;
+  }
+  if (currentMusicKey === key) return;
   if (currentMusic) currentMusic.pause();
 
   const audio = musicCache[key];
   if (!audio) return;
-  audio.volume = muted ? 0 : MUSIC_VOLUME;
+  audio.volume = MUSIC_VOLUME;
   if (audio.readyState > 0) audio.currentTime = 0;
   audio.play().catch(() => {});
   currentMusic = audio;
   currentMusicKey = key;
+}
+
+function stopMusic() {
+  if (currentMusic) currentMusic.pause();
+  currentMusic = null;
+  currentMusicKey = null;
 }
 
 function unlockMusic() {
@@ -138,8 +153,11 @@ function updateSoundIcon() {
 
 function setMuted(next) {
   muted = next;
-  localStorage.setItem('slot.muted', muted ? '1' : '0');
-  if (currentMusic) currentMusic.volume = muted ? 0 : MUSIC_VOLUME;
+  try { localStorage.setItem('slot.muted', muted ? '1' : '0'); } catch (e) { /* private mode */ }
+  // effects already playing go quiet too; the music pauses / comes back
+  if (sfxGain) sfxGain.gain.value = muted ? 0 : SFX_VOLUME;
+  if (muted) stopMusic();
+  else playMusic(pendingMusicKey);
   updateSoundIcon();
 }
 
