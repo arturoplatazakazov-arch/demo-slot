@@ -204,7 +204,7 @@ const CRE8_CODES = new Set([]);
 
 
 const UNIQORN_MASCOT_CODES = new Set([]);
-const UNIQORN_WIP_CODES = new Set(['great-uniqorn']);
+const UNIQORN_WIP_CODES = new Set(['uniqorn-christmas', 'great-uniqorn']);
 const isUnicornGame = (code) => /uniqorn|unicorn/.test(code);
 
 const PLAY_ICON = '<svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4Z" fill="currentColor"/></svg>';

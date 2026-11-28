@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNIQristmas — герой</title>
+<!-- Превью Spine-анимаций героя (Санта-единорог в кресле). Скелет —
+     scripts/uniqorn_christmas_hero_spine.py (img/uniqorn-christmas/spine/hero/), части —
+     scripts/uniqorn_christmas_hero_art.py. Кресло неподвижно. -->
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+  :root { --bg: #14040f; --panel: #241029; --line: rgba(255, 207, 90, 0.16); --text: #fff3e2; --muted: #c9a9b8; --accent: #7fe03a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Baloo 2', system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 21px; font-weight: 800; }
+  a.back { color: var(--text); text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 207, 90, 0.6); }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  button.tool { font: inherit; font-size: 14px; color: var(--text); cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(127, 224, 58, 0.35); background: var(--panel); }
+  button.tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  main { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 24px; align-items: flex-start; }
+  /* a crop of the desktop room around the hero: x 0..900, y 150..940 of the 1932 x 940 PSB frame */
+  .scene { position: relative; width: min(760px, 100%); aspect-ratio: 900 / 790; border-radius: 14px; overflow: hidden; background: #2a0f24; }
+  .scene img { position: absolute; left: 0; top: calc(-150 / 790 * 100%); width: calc(1932 / 900 * 100%); height: auto; }
+  .hero-box { position: absolute; left: calc(93 / 900 * 100%); top: calc(61 / 790 * 100%); width: calc(656 / 900 * 100%); height: calc(586 / 790 * 100%); }
+  .notes { max-width: 380px; font-size: 14px; color: var(--muted); line-height: 1.45; }
+  .notes b { color: var(--text); }
+  canvas#lab { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="uniqorn-christmas.html">← К игре</a>
+  <h1>UNIQristmas — герой</h1>
+  <div class="tools" id="tools"></div>
+</header>
+<main>
+  <div class="scene"><img src="img/uniqorn-christmas/img/bg_desk.jpg" alt=""><div class="hero-box" id="heroBox"></div></div>
+  <div class="notes">
+    <p><b>Айдл</b> — стартовая поза: рука лежит на подлокотнике, дышит, моргает, сапоги медленно покачиваются. Кресло не двигается.</p>
+    <p><b>Засыпает</b> — веки тяжелеют, голова клонится, засыпает и посапывает с открытым ртом, потом вздрагивает и просыпается.</p>
+    <p><b>На бонус</b> — рука поднимается (промежуточный кадр), поднимается через два промежуточных кадра, показывает на Buy Bonus, подмигивает, опускается. Тело не двигается.</p>
+    <p>В игре засыпание и указание иногда вставляются между циклами айдла.</p>
+  </div>
+</main>
+<canvas id="lab"></canvas>
+<script src="vendor/spine-webgl.js"></script>
+<script src="js/spine-engine.js?v=10"></script>
+<script>
+(async () => {
+  const VER = '15';
+  const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
+  const res = await SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER });
+  const inst = res.createInstance();
+  inst.anchorEl = document.getElementById('heroBox');
+  inst.fit = 1;
+  inst.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
+  stage.addBase(inst);
+  const A = [['idle', 'Айдл (луп)', true], ['sleep', 'Засыпает', false], ['point', 'На бонус', false]];
+  const tools = document.getElementById('tools');
+  const buttons = [];
+  const play = (name, loop) => {
+    inst.skeleton.setToSetupPose();
+    inst.play(name, loop);
+    if (!loop) inst.queue('idle', true, 0);
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anim === name)));
+  };
+  for (const [name, label, loop] of A) {
+    const b = document.createElement('button');
+    b.className = 'tool'; b.type = 'button'; b.textContent = label; b.dataset.anim = name;
+    b.addEventListener('click', () => play(name, loop));
+    tools.appendChild(b); buttons.push(b);
+  }
+  inst.animationState.data.defaultMix = 0.25;
+  play('idle', true);
+  window.__hero = { inst, play };
+  window.__seek = (name, t) => {
+    inst.skeleton.setToSetupPose();
+    const e = inst.animationState.setAnimation(0, name, false);
+    e.trackTime = t; e.mixDuration = 0;
+    inst.animationState.timeScale = 0;
+    inst.animationState.apply(inst.skeleton);
+  };
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

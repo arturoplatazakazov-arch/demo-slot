@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNIQristmas — анимации элементов</title>
+<!-- 5 вариантов Spine-анимации выигрыша на каждый элемент UNIQristmas. Скелеты —
+     scripts/uniqorn_christmas_symbol_anims.py (img/uniqorn-christmas/spine/sym/<code>/,
+     клипы win_1..win_5; части — scripts/uniqorn_christmas_parts.py). Все элементы, кроме
+     скаттера и множителей, в конце взрываются — без лупа. Выбор — кнопкой под вариантом,
+     хранится в localStorage (uxmas-symanim), «Скопировать выбор» отдаёт JSON. -->
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+  :root { --bg: #14040f; --panel: #241029; --line: rgba(255, 207, 90, 0.16); --text: #fff3e2; --muted: #c9a9b8;
+    --accent: #7fe03a; --gold: #ffcf5a; --tile: 200px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Baloo 2', system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+    padding: 12px 24px; background: rgba(20, 4, 15, 0.95); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+  h1 { margin: 0; font-size: 21px; font-weight: 800; }
+  a.back { color: var(--text); text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 207, 90, 0.6); }
+  .tools { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .count { font-size: 13px; color: var(--muted); }
+  button.tool { font: inherit; font-size: 14px; color: var(--text); cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(127, 224, 58, 0.35); background: var(--panel); }
+  button.tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  nav.jump { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 24px 0; }
+  nav.jump a { font-size: 13px; color: var(--muted); text-decoration: none; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }
+  main { padding: 6px 24px 80px; max-width: 1320px; }
+  .tier { margin: 26px 0 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  .el { padding-top: 18px; border-top: 1px solid var(--line); margin-top: 14px; }
+  .el > h2 { margin: 0 0 4px; font-size: 22px; font-weight: 800; display: flex; gap: 10px; align-items: baseline; }
+  .el > h2 small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .el > p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; border-radius: 14px;
+    background: var(--panel); border: 1px solid transparent; transition: border-color 160ms, background 160ms; }
+  .card.is-picked { border-color: var(--gold); background: #33152f; box-shadow: 0 0 0 1px rgba(255, 207, 90, 0.3); }
+  /* the purple reel panel of the game, with the cell drawn at its in-game size */
+  .tile { position: relative; width: var(--tile); height: var(--tile); max-width: 100%; border-radius: 12px; cursor: pointer;
+    background: #38013f; box-shadow: inset 0 0 40px 4px #080010; }
+  .tile::after { content: ''; position: absolute; left: 22.9%; top: 22.9%; width: 54.2%; height: 54.2%;
+    border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 4px; pointer-events: none; }
+  .card .name { font-size: 14px; font-weight: 700; text-align: center; }
+  .card .desc { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.3; min-height: 3.9em; }
+  .pick { font: inherit; font-size: 13px; cursor: pointer; padding: 5px 14px; border-radius: 999px; color: var(--text);
+    background: transparent; border: 1px solid rgba(255, 255, 255, 0.2); }
+  .card.is-picked .pick { border-color: var(--gold); color: var(--gold); }
+  canvas#lab { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
+  .out { position: fixed; right: 20px; bottom: 20px; z-index: 30; width: min(420px, 90vw); padding: 12px; border-radius: 14px;
+    background: var(--panel); border: 1px solid var(--line); display: none; }
+  .out.is-on { display: block; }
+  .out textarea { width: 100%; height: 160px; background: #0d0309; color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, Menlo, monospace; }
+  @media (max-width: 900px) { :root { --tile: 130px; } .row { grid-template-columns: repeat(2, minmax(0, 1fr)); } main { padding: 6px 12px 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="uniqorn-christmas.html">← К игре</a>
+  <h1>UNIQristmas — анимации элементов</h1>
+  <div class="tools">
+    <span class="count" id="count"></span>
+    <button type="button" class="tool" id="slowBtn" aria-pressed="false">Замедлить ×0.5</button>
+    <button type="button" class="tool" id="replayBtn">Повторить все</button>
+    <button type="button" class="tool" id="copyBtn">Скопировать выбор</button>
+  </div>
+</header>
+<nav class="jump" id="jump"></nav>
+<main id="root"></main>
+<div class="out" id="out"><p style="margin:0 0 8px;font-size:13px;color:var(--muted)">Скопировано в буфер — пришли это в чат, подключу выбранные анимации в игру.</p><textarea id="outText" readonly></textarea></div>
+<canvas id="lab"></canvas>
+<script src="vendor/spine-webgl.js"></script>
+<script src="js/spine-engine.js?v=10"></script>
+<script>
+(async () => {
+  const ROOT = 'img/uniqorn-christmas/spine/sym';
+  const VER = '11';
+  const LP = [
+    ['Трещина и осыпание', 'Шар подрастает, трескается в три щелчка и осыпается осколками вниз.'],
+    ['Хлопок', 'Покачивание, быстрые трещины — осколки разлетаются в стороны с искрами.'],
+    ['Скрутка', 'Шар закручивается, трескается и разлетается, осколки вращаются.'],
+    ['Прыжок', 'Сжатие-прыжок, трещины после приземления, осколки ссыпаются вниз с пылью.'],
+    ['Блик', 'По шару пробегает блик, трещины, сжатие — и вспышка блёсток.'],
+  ];
+  const BOOM = ['осколки рамки', 'фейерверк', 'облако и конфетти', 'блёстки', 'золотые монеты'];
+  const T = (names, descs) => names.map((n, i) => [n, descs[i] + ' Взрыв: ' + BOOM[i] + '.']);
+  const ELEMENTS = [
+    { tier: 'Дешёвые — шарики' },
+    { code: 'lp_red', title: 'Красный шар', tier: 'дешёвый', v: LP },
+    { code: 'lp_yellow', title: 'Жёлтый шар', tier: 'дешёвый', v: LP },
+    { code: 'lp_green', title: 'Зелёный шар', tier: 'дешёвый', v: LP },
+    { code: 'lp_blue', title: 'Синий шар', tier: 'дешёвый', v: LP },
+    { tier: 'Дорогие — общий старт: +15% и свечение цвета плитки изнутри наружу' },
+    { code: 'hp_candy', title: 'Леденцы с бантиком', tier: 'дорогой', v: T(
+      ['Хоровод', 'Вихрь', 'Карусель', 'Широкий круг', 'Праздник'],
+      ['Бантик развязывается и падает, палочки встают вертикально и делают оборот друг вокруг друга.',
+       'Петли бантика разлетаются, два быстрых оборота со шлейфом.',
+       'Палочки поднимаются и кружат полтора оборота.',
+       'Широкий круг, палочки разворачиваются к зрителю.',
+       'Лучи за плиткой, два оборота со шлейфом и подъёмом.']) },
+    { code: 'hp_whiskey', title: 'Виски', tier: 'дорогой', v: T(
+      ['Налить', 'Рывок', 'Щедро', 'С другой стороны', 'За здоровье'],
+      ['Стакан влетает из-за экрана, крышка отлетает, бутылка наливает виски.',
+       'Крышка откручивается и взлетает, наклон круче, налив быстрее.',
+       'Медленный щедрый налив почти до края.',
+       'Стакан влетает слева, крышка откручивается.',
+       'Лучи за плиткой, налив и блик по стакану.']) },
+    { code: 'hp_cookie', title: 'Печенье', tier: 'дорогой', v: T(
+      ['Пять укусов', 'Жадно', 'С паузами', 'Вприпрыжку', 'Праздник'],
+      ['Печенье надкусывают по кругу, летят крошки, пока не исчезнет.',
+       'Быстрые жадные укусы, печенье дёргается.',
+       'Надкусывают с паузами, как будто смакуют.',
+       'Печенье подпрыгивает между укусами.',
+       'Лучи за плиткой, укусы с крошками.']) },
+    { tier: 'Специальные — самые дорогие' },
+    { code: 'wild', title: 'WILD — мешок', tier: 'спец', v: T(
+      ['Подарки', 'Встряска', 'По одному', 'Распирает', 'Золотой мешок'],
+      ['Блик по табличке, узел ослабевает, верёвка сползает, горловина раскрывается, из мешка выглядывают три подарка.',
+       'Мешок трясётся, верёвка слетает, подарки выскакивают выше.',
+       'Горловина раскрывается, подарки выглядывают по одному, спокойно.',
+       'Четыре подарка лезут из мешка, мешок распирает.',
+       'Лучи, верёвка, четыре подарка и дождь искр.']) },
+    { code: 'bomb', title: 'Ракета', tier: 'спец', v: T(
+      ['Фитиль', 'Быстрый фитиль', 'Шипение', 'Взлёт', 'Раскалённая'],
+      ['Ракета подрагивает, искра бежит по фитилю, ракета плавно пульсирует.',
+       'Искра бежит быстрее, дрожь сильнее.',
+       'Медленный фитиль с дымком у основания.',
+       'Ракета чуть взлетает перед взрывом.',
+       'Лучи и белое накаливание перед взрывом.']) },
+    { code: 'scatter', title: 'Скаттер — Санта-единорог', tier: 'спец, без взрыва', v: [
+      ['Шоу', 'Подаётся вперёд с улыбкой, подмигивает и показывает палец вверх из-под плашки. Лучи, звёзды, монеты с краёв плашки.'],
+      ['Хохот', 'Смеётся во весь рот — голова качается от смеха, лента вздрагивает, конфетти, в конце подмигивает.'],
+      ['Радужная магия', 'Радужные огни кружат, он провожает их головой то влево, то вправо, подмигивает и улыбается.'],
+      ['Большой выход', 'Вспышка и лучи, широкая улыбка, кивок и палец вверх, золотой дождь.'],
+      ['Вечеринка', 'Смеётся и качает головой в такт, подмигивает с пальцем вверх, салюты, монеты.'],
+    ] },
+    { tier: 'Множители — без взрыва' },
+    ...['x2', 'x3', 'x5', 'x7', 'x9'].map((c) => ({ code: c, title: c, tier: 'множитель', v: [
+      ['Удар', 'Присед, удар до ×1.35, зелёное свечение и блик.'],
+      ['Переворот', 'Монетный 3D-переворот.'],
+      ['Разряд', 'Дрожь, эхо-копии и ударная волна.'],
+      ['Подскок', 'Подскок и удар о землю, волна и звёздочки.'],
+      ['Сердцебиение', 'Два удара пульса, лучи и россыпь звёзд.'],
+    ] })),
+  ];
+  const KEY = 'uxmas-symanim';
+  let pick = {};
+  try { pick = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* noop */ }
+  const codes = ELEMENTS.filter((e) => e.code);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(pick)); } catch (e) { /* noop */ } count(); };
+  const count = () => { document.getElementById('count').textContent = `выбрано ${Object.keys(pick).length} из ${codes.length}`; };
+
+  const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
+  let speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
+  const players = [];
+  // headless review hook: __seek(t) freezes every tile at clip time t (timers stopped)
+  const all = [];
+  window.__seek = (t) => {
+    for (const a of all) {
+      clearTimeout(a.timer());
+      a.inst.skeleton.setToSetupPose();
+      const e = a.inst.animationState.setAnimation(0, a.clip, false);
+      e.trackTime = Math.min(t, a.dur);
+      a.inst.animationState.timeScale = 0;
+    }
+  };
+  const root = document.getElementById('root');
+  const jump = document.getElementById('jump');
+  for (const el of ELEMENTS) {
+    if (!el.code) {
+      root.insertAdjacentHTML('beforeend', `<div class="tier">${el.tier}</div>`);
+      continue;
+    }
+    const { code, title, tier, v } = el;
+    jump.insertAdjacentHTML('beforeend', `<a href="#el-${code}">${title}</a>`);
+    const sec = document.createElement('section');
+    sec.className = 'el';
+    sec.id = `el-${code}`;
+    sec.innerHTML = `<h2>${title} <small>${tier}</small></h2><div class="row"></div>`;
+    root.appendChild(sec);
+    const row = sec.querySelector('.row');
+    const cards = v.map(([n, d], i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<div class="tile" title="клик — повторить"></div><div class="name">${i + 1}. ${n}</div><div class="desc">${d}</div><button type="button" class="pick">Выбрать</button>`;
+      row.appendChild(card);
+      card.querySelector('.pick').addEventListener('click', () => {
+        if (pick[code] === i + 1) delete pick[code]; else pick[code] = i + 1;
+        cards.forEach((c, k) => { c.classList.toggle('is-picked', pick[code] === k + 1); c.querySelector('.pick').textContent = pick[code] === k + 1 ? '✓ Выбрано' : 'Выбрать'; });
+        save();
+      });
+      if (pick[code] === i + 1) { card.classList.add('is-picked'); card.querySelector('.pick').textContent = '✓ Выбрано'; }
+      return card;
+    });
+    let res;
+    try { res = await SpineEngine.SpineResource.load(stage.assetManager, `${ROOT}/${code}`, { premultipliedAlpha: true, version: VER }); }
+    catch (e) { row.insertAdjacentHTML('beforeend', `<p>не загрузилось: ${e.message}</p>`); continue; }
+    cards.forEach((card, i) => {
+      const tile = card.querySelector('.tile');
+      const inst = res.createInstance();
+      inst.anchorEl = tile;
+      inst.fit = 1;
+      // one scale for every element: the dashed square in the tile is the in-game cell
+      inst.boundsOverride = { x: -240, y: -240, width: 480, height: 480 };
+      stage.addBase(inst);
+      const clip = `win_${i + 1}`;
+      const dur = res.skeletonData.findAnimation(clip).duration;
+      let timer = null;
+      const run = () => {
+        clearTimeout(timer);
+        inst.skeleton.setToSetupPose();
+        inst.animationState.timeScale = speed;
+        inst.play(clip, false);
+        timer = setTimeout(run, ((dur + 1.0) * 1000) / speed);
+      };
+      tile.addEventListener('click', run);
+      players.push(run);
+      all.push({ inst, clip, dur, timer: () => timer });
+      setTimeout(run, i * 150);
+    });
+  }
+  count();
+  window.__ready = true;
+  document.getElementById('slowBtn').addEventListener('click', (e) => {
+    speed = speed === 1 ? 0.5 : 1;
+    e.currentTarget.setAttribute('aria-pressed', String(speed !== 1));
+    players.forEach((p) => p());
+  });
+  document.getElementById('replayBtn').addEventListener('click', () => players.forEach((p) => p()));
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const out = { game: 'uniqorn-christmas', winAnimation: Object.fromEntries(codes.filter((e) => pick[e.code]).map((e) => [e.code, { variant: pick[e.code], name: e.v[pick[e.code] - 1][0] }])) };
+    const text = JSON.stringify(out, null, 2);
+    document.getElementById('outText').value = text;
+    document.getElementById('out').classList.add('is-on');
+    try { await navigator.clipboard.writeText(text); } catch (e) { /* the textarea still has it */ }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,726 @@
+/* UNIQristmas (uniqorn-christmas) — Christmas avalanche slot, 6x5.
+
+   Laid out 1:1 from the designer's PSBs (UNIQristmas 5x6 Desk v1, 1932x940, and
+   Mob v1, 780x1416): #stage IS the PSB frame, every .obj is placed in PSB px,
+   and slot.js:updateStageScale scales the whole stage with one transform
+   (desktop fits the 1612px safe area the PSB marks, portrait fits 780x1216).
+   The numbers below come from img/uniqorn-christmas/src_layout.json, written
+   by scripts/uniqorn_christmas_build.py, which also cut every image.
+
+   Mechanic and its JS are Mariachi Muertos' (itself Bad Santa's): avalanche
+   cascades, multiplier tokens x2..x9, a rocket bomb, scatter free spins, buy.
+   Animations are still the donor's CSS stand-ins — the real ones come next. */
+
+@font-face {
+  font-family: 'BOLTZZ Sans';
+  src: url('../fonts/uniqorn-christmas/boltzz-sans.woff2') format('woff2');
+  font-display: block;
+}
+@font-face {
+  font-family: 'Grinched';
+  src: url('../fonts/uniqorn-christmas/grinched.woff2') format('woff2');
+  font-display: block;
+}
+
+:root {
+  --gold: #ffd35c;
+  --ink: #2a0f14;
+  --text-cream: #fff6df;
+  --ui-border: rgba(255, 220, 150, 0.18);
+  --wine-dark: #3a0a40;
+  --gold-dark: #c98a1f;
+
+  /* Grid: 6x5 square cells, no gap (desk 130, portrait 120). slot.js reads
+     these back through readCellDims(). */
+  --cell-w: 130px;
+  --cell-h: 130px;
+  --cell-gap-x: 0px;
+  --cell-gap-y: 0px;
+
+  --stage-scale: 1;
+  --stage-x: 0px;
+  --stage-y: 0px;
+}
+
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #12060f;
+  font-family: 'BOLTZZ Sans', 'Baloo 2', system-ui, sans-serif;
+  color: var(--text-cream);
+}
+
+/* ---------- Back-to-catalog button ---------- */
+.to-catalog-btn {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 110;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(20, 16, 8, 0.75);
+  border: 1px solid rgba(255, 207, 61, 0.5);
+  color: #ffcf3d;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+}
+.to-catalog-btn:hover { background: rgba(20, 16, 8, 0.92); border-color: #ffcf3d; }
+.to-catalog-btn svg { width: 14px; height: 14px; }
+
+/* ---------- Dev panel ---------- */
+.dev-panel {
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 260px;
+  align-items: center;
+}
+.dev-btn {
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  background: #222;
+  color: #ddd;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.dev-btn:hover { opacity: 1; }
+.dev-hint { font-size: 10px; color: #999; width: 100%; text-align: right; }
+
+
+/* ---------- Screen / stage ---------- */
+.screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #12060f;
+}
+.layer { position: absolute; }
+
+/* Edges past the PSB frame (a wider or taller screen than the mockup): the
+   same room, blurred and dimmed, so the stage never sits in a black box. */
+.bg-fill {
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(18px) brightness(0.55);
+  z-index: 0;
+}
+
+.stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1932px;
+  height: 940px;
+  transform-origin: 0 0;
+  transform: translate(var(--stage-x), var(--stage-y)) scale(var(--stage-scale));
+  z-index: 2;
+}
+.stage .obj { position: absolute; }
+
+.stage-bg { left: 0; top: 0; width: 1932px; height: 940px; z-index: 0; pointer-events: none; }
+/* No bonus room in the PSB yet: the free spins dim the same room to night. */
+.screen[data-mode="freespins"] .stage-bg,
+.screen[data-mode="freespins"] .bg-fill { filter: brightness(0.72) saturate(1.15) hue-rotate(-12deg); }
+.screen[data-mode="freespins"] .bg-fill { filter: blur(18px) brightness(0.4) saturate(1.15) hue-rotate(-12deg); }
+
+/* ---------- Hero + table (their own layers, to be animated) ---------- */
+.hero {
+  left: 93px; top: 211px; width: 656px; height: 586px;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: hero-idle 4.6s ease-in-out infinite;
+}
+.table { left: 0; top: 532px; width: 473px; height: 423.4px; z-index: 2; pointer-events: none; }
+@keyframes hero-idle {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-0.6%) scale(1.006); }
+}
+@keyframes hero-cheer {
+  0%   { transform: translateY(0) scaleY(0.97) scaleX(1.02); }
+  35%  { transform: translateY(-2.5%) scaleY(1.03) scaleX(0.99) rotate(-1deg); }
+  70%  { transform: translateY(0) scaleY(0.97) scaleX(1.02); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* the Spine hero (js/uniqorn-christmas/herofx.js) sits exactly on the static one's box */
+.hero-spine { left: 93px; top: 211px; width: 656px; height: 586px; z-index: 1; pointer-events: none; }
+.hero.is-cheer {
+  animation: hero-cheer 760ms cubic-bezier(0.3, 0.9, 0.4, 1) infinite;
+  filter: drop-shadow(0 0 22px rgba(255, 205, 92, 0.4));
+}
+
+/* ---------- Reel fill + grid + frame ---------- */
+/* The purple panel is a vector shape in the PSB (chamfered octagon, colour
+   overlay #38013f + a 92px inner shadow) — drawn here, sharp at any scale. */
+.reel-fill {
+  left: 896px; top: 85px; width: 817px; height: 710px;
+  z-index: 3;
+  background: #38013f;
+  box-shadow: inset 0 0 92px 9px #080010;
+  clip-path: polygon(32.6px 1.5px, 784.9px 1.9px, 815.8px 33.5px, 815.8px 681.4px,
+                     787.7px 708.5px, 32.4px 708.5px, 1.2px 678.6px, 1.2px 33.6px);
+  pointer-events: none;
+}
+/* The grid clips at the panel; the cell block sits inside it at the PSB's
+   offset (first cell centre 980.5,177.5 on desk). */
+.reel__grid {
+  left: 896px; top: 85px; width: 817px; height: 710px;
+  z-index: 4;
+  overflow: hidden;
+  --grid-off-x: 19.5px;
+  --grid-off-y: 27.5px;
+}
+.reel__grid-inner {
+  position: absolute;
+  left: var(--grid-off-x);
+  top: var(--grid-off-y);
+  width: calc(6 * var(--cell-w));
+  height: calc(5 * var(--cell-h));
+}
+.reel__col { position: absolute; top: 0; width: var(--cell-w); height: 100%; }
+.reel__cell {
+  position: absolute;
+  left: 0;
+  width: var(--cell-w);
+  height: var(--cell-h);
+  /* `top` duration must match slot.js's CASCADE_DROP_MS. */
+  transition: top 100ms cubic-bezier(0.36, 0.66, 0.32, 1), opacity 280ms ease;
+}
+/* Symbol PNGs are 160-unit tiles around a 130 cell (room for the scatter's
+   sunburst and the wild's sack to overhang, as in the PSB). */
+.reel__cell img {
+  position: absolute;
+  left: -11.5385%;
+  top: -11.5385%;
+  width: 123.077%;
+  height: 123.077%;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.reel__cell.is-dimmed img { opacity: 0.32; }
+.reel__cell.is-removing { opacity: 0; }
+img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,0,0,0.25); }
+
+.frame { left: 885px; top: 74px; width: 841.3px; height: 734px; z-index: 5; pointer-events: none; }
+.logo { left: 1046.7px; top: -26.9px; width: 518.7px; height: 172.9px; z-index: 7; pointer-events: none; }
+
+/* ---------- Spin win (the "1 000 000" over the frame) ---------- */
+.spin-win {
+  left: 892px; top: 68px; height: 48px;
+  z-index: 7;
+  font-family: 'BOLTZZ Sans', sans-serif;
+  font-size: 42px;
+  line-height: 48px;
+  white-space: nowrap;
+  color: #fff3c9;
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe39a 55%, #f2b64a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 0 #5a1d08) drop-shadow(0 0 6px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+/* ---------- Counter (x99 board) + free spins ---------- */
+.multi-counter { left: 675px; top: 80px; width: 206px; height: 164px; z-index: 6; }
+.fs-counter { display: none; left: 675px; top: 268px; width: 206px; height: 164px; z-index: 6; }
+.screen[data-mode="freespins"] .fs-counter { display: block; }
+.multi-counter__img,
+.fs-counter__img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.multi-counter__value,
+.fs-counter__value {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Grinched', sans-serif;
+  font-size: 80px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #ceff4a 0%, #60cd22 50%, #28961a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 2px #b4e90e;
+  filter: drop-shadow(0 5px 0 #00540a) drop-shadow(0 6px 10px rgba(0, 18, 2, 0.9));
+}
+.multi-counter__value { top: 52%; }
+.fs-counter__value { top: 60%; font-size: 64px; }
+.fs-counter__label {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  color: #fff3c9;
+  text-shadow: 0 2px 0 #00380a;
+  white-space: nowrap;
+}
+
+/* A consumed multiplier token's flight to .multi-counter (slot.js
+   flyTokenToBadge) — viewport-space. Duration must match TOKEN_FLIGHT_MS. */
+.token-flight {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  object-fit: contain;
+  filter: drop-shadow(0 0 12px rgba(190, 255, 90, 0.85));
+  animation: token-flight-fly 1000ms linear forwards;
+}
+@keyframes token-flight-fly {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+  50%  { transform: translate(var(--tf-mid-x), var(--tf-mid-y)) scale(1.12); }
+  100% { transform: translate(var(--tf-end-x), var(--tf-end-y)) scale(0.9); opacity: 0; }
+}
+@keyframes badge-pop {
+  0%, 100% { transform: scale(1); }
+  40%      { transform: scale(1.12); }
+}
+.multi-counter.is-hit { animation: badge-pop 320ms ease-out; }
+
+/* ---------- Buy Bonus (lettering is in the art) ---------- */
+/* The element is the plate's visible box; the 241x241 source canvas around it
+   hangs out by the PSB offsets. */
+.sign-buy-bonus {
+  left: 650px; top: 304px; width: 232px; height: 92px;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 150ms ease, filter 150ms ease;
+}
+.sign-buy-bonus:hover { transform: scale(1.04); filter: brightness(1.08); }
+.sign-buy-bonus:active { transform: scale(0.97); }
+.sign-buy-bonus__img {
+  position: absolute;
+  left: -6px; top: -62px; width: 241px; height: 241px;
+  pointer-events: none;
+}
+.screen[data-mode="freespins"] .sign-buy-bonus { display: none; }
+
+/* ---------- Last wins ---------- */
+.last-wins { left: 656px; top: 460px; width: 221px; height: 142px; z-index: 6; pointer-events: none; }
+.last-win {
+  position: absolute;
+  left: 0;
+  width: 221px;
+  height: 44px;
+  transition: top 260ms ease, opacity 260ms ease;
+}
+.last-win__plate { position: absolute; left: -10px; top: -18px; width: 241px; height: 80px; }
+.last-win__count,
+.last-win__amount {
+  position: absolute;
+  top: 0;
+  height: 44px;
+  line-height: 44px;
+  white-space: nowrap;
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe39a 55%, #f2b64a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.last-win__count { left: 6px; width: 30px; text-align: center; font-size: 26px; }
+.last-win__icon { position: absolute; left: 33px; top: -6px; width: 56px; height: 56px; }
+.last-win__amount { left: 84px; right: 8px; text-align: center; font-size: 20px; overflow: hidden; }
+.last-win.is-new { animation: last-win-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes last-win-in {
+  0%   { transform: translateX(-18px) scale(0.92); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* ---------- Cascade banner + inline win amount (over the grid) ---------- */
+.cascade-banner,
+.reel-win-amount-viewport {
+  left: 915.5px; top: 112.5px; width: 780px; height: 650px;
+  z-index: 8;
+  pointer-events: none;
+}
+.cascade-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.cascade-banner.is-visible { opacity: 1; }
+.cascade-banner__mult {
+  font-family: 'Grinched', sans-serif;
+  font-size: 96px;
+  line-height: 1;
+  background: linear-gradient(180deg, #ceff4a 0%, #60cd22 50%, #28961a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 2px #b4e90e;
+  filter: drop-shadow(0 5px 0 #00540a) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.8));
+  white-space: nowrap;
+}
+.cascade-banner__win {
+  font-size: 30px;
+  color: #fff3c9;
+  background: rgba(20, 2, 24, 0.7);
+  border-radius: 999px;
+  padding: 6px 22px;
+  white-space: nowrap;
+}
+.reel-win-amount {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.reel-win-amount.is-visible { opacity: 1; }
+.reel-win-amount::before {
+  content: attr(data-amount);
+  font-size: 60px;
+  white-space: nowrap;
+  padding: 8px 30px;
+  color: #ffe39a;
+  background: rgba(20, 2, 24, 0.72);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(255, 211, 92, 0.35);
+  text-shadow: 0 4px 0 #5a1d08, 0 0 24px rgba(255, 211, 92, 0.6);
+}
+
+/* ---------- Symbol idle / landing / win (replaces every Spine clip) ------- */
+
+/* wild / scatter / bomb breathe so the special symbols read as "alive" on an
+   otherwise static grid. Paused while a cell is winning so the two never fight. */
+@keyframes symbol-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
+}
+.reel__cell.is-special img {
+  animation: symbol-breathe 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(255, 205, 92, 0.35));
+}
+
+@keyframes symbol-land {
+  0%   { transform: translateY(-8%) scaleY(1.08) scaleX(0.94); }
+  55%  { transform: translateY(0) scaleY(0.93) scaleX(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+.reel__cell.is-landing img { animation: symbol-land 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes symbol-win {
+  0%   { transform: scale(1) rotate(0deg);    filter: drop-shadow(0 0 0 rgba(255, 226, 138, 0)); }
+  30%  { transform: scale(1.22) rotate(-3deg); filter: drop-shadow(0 0 24px rgba(255, 226, 138, 0.95)) brightness(1.2); }
+  55%  { transform: scale(1.1) rotate(3deg);  filter: drop-shadow(0 0 18px rgba(255, 226, 138, 0.8)) brightness(1.12); }
+  100% { transform: scale(1) rotate(0deg);    filter: drop-shadow(0 0 0 rgba(255, 226, 138, 0)); }
+}
+.reel__cell.is-winning img {
+  animation: symbol-win 700ms ease-in-out;
+  animation-fill-mode: both;
+}
+.reel__cell.is-winning { z-index: 3; }
+
+/* ---------- Explosions (stand-ins for boom_standart / boom_bomb) ---------- */
+
+.boom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--cell-w) * 1.35);
+  height: calc(var(--cell-w) * 1.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+}
+.boom__flash,
+.boom__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.boom__flash {
+  background: radial-gradient(circle,
+    rgba(255,255,255,0.95) 0%,
+    rgba(255,226,138,0.9) 26%,
+    rgba(255,140,60,0.55) 48%,
+    rgba(255,60,60,0) 70%);
+  animation: boom-flash 420ms ease-out forwards;
+}
+.boom__ring {
+  border: 4px solid rgba(255, 226, 138, 0.9);
+  animation: boom-ring 480ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.boom__spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: #ffe6a6;
+  box-shadow: 0 0 10px rgba(255, 220, 150, 0.9);
+  animation: boom-spark 520ms ease-out forwards;
+}
+@keyframes boom-flash {
+  0%   { transform: scale(0.25); opacity: 1; }
+  60%  { transform: scale(1);    opacity: 0.9; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+@keyframes boom-ring {
+  0%   { transform: scale(0.15); opacity: 0.9; border-width: 8px; }
+  100% { transform: scale(1.1);  opacity: 0;   border-width: 1px; }
+}
+@keyframes boom-spark {
+  0%   { transform: rotate(var(--a)) translateX(6px)  scale(1);   opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0.3); opacity: 0; }
+}
+/* A bomb's own detonation: bigger, redder, longer. */
+.boom--bomb { width: calc(var(--cell-w) * 1.9); height: calc(var(--cell-w) * 1.9); }
+.boom--bomb .boom__flash {
+  background: radial-gradient(circle,
+    rgba(255,255,255,0.95) 0%,
+    rgba(255,190,90,0.92) 22%,
+    rgba(255,80,40,0.7) 46%,
+    rgba(180,20,20,0) 72%);
+  animation-duration: 560ms;
+}
+.boom--bomb .boom__ring { border-color: rgba(255, 130, 70, 0.9); animation-duration: 620ms; }
+.boom--bomb .boom__spark { background: #ffb066; animation-duration: 680ms; }
+
+/* The bomb's own wind-up, before the blast (slot.js BOMB_PRE_EXPLODE_MS). */
+@keyframes bomb-arm {
+  0%, 100% { transform: scale(1)    rotate(0deg);   filter: brightness(1); }
+  25%      { transform: scale(1.12) rotate(-6deg);  filter: brightness(1.35); }
+  50%      { transform: scale(1.05) rotate(5deg);   filter: brightness(1.1); }
+  75%      { transform: scale(1.16) rotate(-4deg);  filter: brightness(1.5); }
+}
+.reel__cell.is-arming img { animation: bomb-arm 620ms ease-in-out; }
+
+
+/* ---------- Screen dim ---------- */
+.screen-dim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+  z-index: 20;
+}
+.screen-dim.is-active { opacity: 1; }
+.screen-dim.is-opaque { background: #000; }
+
+
+/* ---------- Popups: the designer's plates, amounts as DOM ---------- */
+/* Sized in stage units (the PSB's own popup width x --stage-scale), so they
+   keep the mockup's proportion to the slot on any screen. */
+.game-popup {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--popup-w, 625) * var(--stage-scale) * 1px);
+  transform: translate(-50%, -50%) scale(0.7);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+  transition: transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1), opacity 420ms ease;
+}
+.game-popup.is-in  { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.game-popup.is-out { transform: translate(-50%, -50%) scale(0.86); opacity: 0; transition-duration: 260ms; }
+.game-popup__art { position: relative; display: block; width: 100%; height: auto; z-index: 2; }
+.game-popup__rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+.game-popup__rays.is-glow { width: 135%; transform: translate(-50%, -50%); opacity: 0.85; }
+.game-popup__rays.is-star { width: 183%; transform: translate(-50%, -50%); animation: popup-rays-spin 14s linear infinite; mix-blend-mode: screen; }
+@keyframes popup-rays-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+/* One text box per plate, at the measured rect of the amount the PSB had baked
+   in (inline left/top/width/height from slot.js POPUP_CONFIG). */
+.game-popup__text {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  line-height: 1;
+  font-family: 'BOLTZZ Sans', sans-serif;
+  background: linear-gradient(180deg, #fffbe6 0%, #ffe9a3 45%, #f6b93e 80%, #d98a1c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.12em 0 #6b1606) drop-shadow(0 0.18em 0.2em rgba(40, 0, 0, 0.6));
+}
+.game-popup__text.is-count { font-family: 'BOLTZZ Sans', sans-serif; }
+
+/* ---------- Buy Bonus confirm dialog (buy plate + its baked ✓/✗) ---------- */
+.buy-dialog { position: absolute; inset: 0; z-index: 31; }
+.game-popup.buy-popup { pointer-events: auto; }
+.buy-popup__btn {
+  position: absolute;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.buy-popup__btn:hover { background: rgba(255, 255, 255, 0.08); }
+.buy-popup__btn:active { transform: scale(0.94); }
+.buy-popup__btn:focus-visible { outline: 3px solid rgba(255, 226, 138, 0.9); outline-offset: 2px; }
+.buy-popup__btn.is-disabled { background: rgba(10, 0, 10, 0.6); cursor: not-allowed; }
+
+/* ---------- Paytable info popup ---------- */
+.info-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  padding: 20px;
+}
+.info-popup[hidden] { display: none; }
+.spin-win[hidden] { display: none; }
+.info-popup__panel {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(720px, 90vh);
+  overflow-y: auto;
+  background: var(--wine-dark);
+  border: 3px solid var(--gold-dark);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.info-popup__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--ui-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-cream);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.info-popup__close:hover { background: rgba(0, 0, 0, 0.55); }
+.info-popup__title {
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 22px;
+  text-align: center;
+  text-shadow: 0 2px 0 var(--ink);
+}
+.info-popup__note { text-align: center; font-size: 12px; opacity: 0.75; margin: 0 0 16px; }
+.info-popup__list { display: flex; flex-direction: column; gap: 10px; }
+.info-popup__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.info-popup__row img { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+.info-popup__row-name { flex: 1 1 auto; min-width: 90px; font-weight: 700; }
+.info-popup__row-pays { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; }
+.info-popup__row-pays span { white-space: nowrap; opacity: 0.9; }
+.info-popup__row-pays b { color: var(--gold); }
+
+
+/* ================================================================
+   Portrait — the Mob PSB (780x1416), same model.
+   ================================================================ */
+@media (orientation: portrait) {
+  :root { --cell-w: 120px; --cell-h: 120px; }
+  .stage { width: 780px; height: 1416px; }
+  .stage-bg { width: 780px; height: 1416px; }
+
+  .hero { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }
+  .hero-spine { left: 46.7px; top: 835.2px; width: 422.3px; height: 377.3px; z-index: 9; }
+  .table { left: -101.4px; top: 1034.7px; width: 344.9px; height: 308.7px; z-index: 10; }
+
+  .reel-fill {
+    left: 7px; top: 189px; width: 760px; height: 660px;
+    background: #32083f;
+    box-shadow: inset 0 0 92px 9px #0e0012;
+    clip-path: polygon(30.9px 2px, 729.4px 2.4px, 758.1px 31.8px, 758.1px 633.3px,
+                       732px 658.4px, 30.8px 658.4px, 1.7px 630.7px, 1.7px 31.9px);
+  }
+  .reel__grid { left: 7px; top: 189px; width: 760px; height: 660px; --grid-off-x: 23px; --grid-off-y: 29px; }
+  .frame { left: -1.7px; top: 179.7px; width: 779.3px; height: 682px; }
+  .logo { left: 14.7px; top: 58.1px; width: 518.7px; height: 172.9px; }
+  .spin-win { left: 15px; top: 182px; height: 42px; font-size: 37px; line-height: 42px; }
+
+  .multi-counter { left: 523px; top: 66px; }
+  .fs-counter { left: 405px; top: 776px; z-index: 11; }
+  .sign-buy-bonus { left: 389px; top: 814px; z-index: 11; }
+  .last-wins { left: 464px; top: 957px; z-index: 11; }
+
+  .cascade-banner,
+  .reel-win-amount-viewport { left: 30px; top: 218px; width: 720px; height: 600px; }
+
+  .game-popup { width: calc(var(--popup-w-mob, 720) * var(--stage-scale) * 1px); }
+}
+
+/* ---------- Boot preloader theme (structure lives in css/preloader.css) --- */
+.preloader {
+  --pl-bg: #14040f;
+  --pl-accent-a: #ffcf5a;
+  --pl-accent-b: #7fe03a;
+  --pl-glow-a: rgba(255, 207, 90, 0.35);
+  --pl-glow-b: rgba(127, 224, 58, 0.14);
+  --pl-border: rgba(255, 207, 90, 0.45);
+  --pl-shadow: rgba(255, 207, 90, 0.6);
+}
+
+/* The buy dialog's bet-change note, under the ✗/✓ (outside the plate art). */
+.game-popup__text.is-note {
+  background: none;
+  -webkit-text-fill-color: #fff3c9;
+  color: #fff3c9;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7));
+}
