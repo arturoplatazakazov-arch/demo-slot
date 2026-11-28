@@ -5,7 +5,7 @@
 // Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '16';  // skeleton version
+  const VER = '17';  // skeleton version
   const stageEl = document.getElementById('stage');
   const heroImg = document.getElementById('hero');
   if (!stageEl || !heroImg) return;

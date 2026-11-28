@@ -1,4 +1,4 @@
-hero.png?v=82d9ba47
+hero.png?v=81cdce89
 size:1990,2670
 filter:Linear,Linear
 pma:true
@@ -15,7 +15,7 @@ bounds:1654,1009,336,271
 pose_lift
 bounds:0,2016,462,551
 pose_mid
-bounds:464,2016,484,646
+bounds:464,2016,484,611
 pose_point
 bounds:950,2016,479,654
 face_wink
