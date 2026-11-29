@@ -1,4 +1,4 @@
-animation.png
+animation.png?v=opt2
 size:2038,1897
 filter:Linear,Linear
 pma:true
@@ -37,7 +37,7 @@ bounds:98,1801,55,55
 dot
 bounds:155,1801,54,54
 
-animation2.png
+animation2.png?v=opt2
 size:1696,1316
 filter:Linear,Linear
 pma:true

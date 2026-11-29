@@ -21,7 +21,7 @@
   };
   const IDLE = new Set(['wild', 'scatter']);
   const ROOT = 'img/uniqorn-christmas/spine/sym';
-  const VER = '12';
+  const VER = '13';
   const screen = document.getElementById('screen');
   const dim = document.getElementById('screenDim');
   if (!screen) return;

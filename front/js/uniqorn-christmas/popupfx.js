@@ -10,7 +10,7 @@
 (function () {
   if (!window.SpineEngine || !window.spine) return;
   const ROOT = 'img/uniqorn-christmas/spine/popups';
-  const VER = '2';
+  const VER = '3';
   const PLATES = ['buy', 'big', 'fs_win', 'mega', 'fs_total', 'epic'];
   const END_MS = 450;
   const screen = document.getElementById('screen');

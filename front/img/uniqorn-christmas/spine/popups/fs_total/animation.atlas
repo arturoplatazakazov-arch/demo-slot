@@ -1,4 +1,4 @@
-animation.png
+animation.png?v=opt2
 size:2044,1914
 filter:Linear,Linear
 pma:true
@@ -37,7 +37,7 @@ bounds:113,1803,54,54
 flake
 bounds:169,1803,51,51
 
-animation2.png
+animation2.png?v=opt2
 size:1696,1317
 filter:Linear,Linear
 pma:true

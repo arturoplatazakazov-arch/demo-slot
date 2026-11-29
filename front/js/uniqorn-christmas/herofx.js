@@ -7,7 +7,7 @@
 // Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '18';
+  const VER = '19';
   const AWAKE_MS = 14000;
   const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
