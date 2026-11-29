@@ -1097,6 +1097,8 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
       clearTimeout(safetyTimer);
       if (spine) spine.drop();
       if (node) node.remove();
+      if (Sound.stopSfx) for (const k of POPUP_FANFARES) Sound.stopSfx(k, 600);
+      if (Sound.duckMusic) Sound.duckMusic(1, 800);
       if (dimmed) popScreenDim(opaque);
       resolve();
     };
@@ -1104,6 +1106,7 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
 
     (async () => {
       Sound.playSfx('popupOpen');
+      if (Sound.duckMusic) Sound.duckMusic(0.3, 300); // the music steps back under the fanfare
       const ready = popupSpineReady(POPUP_CONFIG[key].plate);
       if (ownDim) {
         pushScreenDim(opaque);
@@ -1134,9 +1137,13 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
   });
 }
 
-function playPopup(key, amount = 0, holdMs = 2500) {
+// The fanfares (sound/uniqorn-christmas/WIN_*) run 8-15 s: the pricier popups hold a little
+// longer, and whatever is left of the fanfare fades out as the popup closes.
+const POPUP_HOLD_MS = { bigWin: 3500, megaWin: 4000, epicWin: 4500, bonusSpinsTotalWin: 4000 };
+function playPopup(key, amount = 0, holdMs = POPUP_HOLD_MS[key] || 2500) {
   return playPopupSequence(key, amount, holdMs, { ownDim: true });
 }
+const POPUP_FANFARES = ['bigWin', 'megaWin', 'epicWin', 'fsWin', 'bonusTotalWin'];
 
 // --- Buy Bonus confirm dialog ------------------------------------------------
 
