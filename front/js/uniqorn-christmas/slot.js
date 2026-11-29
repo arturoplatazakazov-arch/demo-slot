@@ -930,11 +930,16 @@ async function enterBonusTransition(amount = 0) {
   Sound.playSfx('fsWin');
   await playPopupSequence('bonusSpinsWin', amount, BONUS_INTRO_HOLD_MS, { ownDim: false });
   if (window.UXFX && UXFX.giftWrap) {
+    // the bonus screen goes up under the paper and starts its intro as the paper tears; play
+    // begins once it is tapped away (js/uniqorn-christmas/screensfx.js)
+    let bonusScreen = null;
     try {
       await UXFX.giftWrap(() => {
         applyModeScreen('freespins');
         popScreenDim(true);
+        if (UXFX.showScreen) bonusScreen = UXFX.showScreen('bonus', { spins: amount, delayMs: 380 });
       });
+      if (bonusScreen) await bonusScreen;
     } finally {
       if (document.getElementById('screen').dataset.mode !== 'freespins') {
         applyModeScreen('freespins');
@@ -1412,6 +1417,8 @@ async function init() {
   renderLastWins();
 
   if (window.Preloader) window.Preloader.done();
+  // the feature (preview) screen over the game, until a tap (js/uniqorn-christmas/screensfx.js)
+  if (window.UXFX && UXFX.showScreen && !new URLSearchParams(location.search).has('nofs')) UXFX.showScreen('feature');
 
   // A getter, not a snapshot: buildReelGrid REASSIGNS cellInfos on every spin,
   // so handing out the array captured at boot would leave dev tooling (Anim Lab,

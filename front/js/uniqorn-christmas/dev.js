@@ -171,6 +171,10 @@
           { label: 'База', run: () => { gameState.freeSpinsRemaining = 0; return setFreeSpinsMode(false); } },
           { label: 'Бонус (попап входа + упаковка)', run: async () => { gameState.freeSpinsRemaining = 7; await setFreeSpinsMode(true, 7); updateFreeSpinsCounter(7); } },
         ] },
+        { title: 'Превью-скрины', items: [
+          { label: 'Превью (как при загрузке)', run: () => UXFX.showScreen('feature') },
+          { label: 'Бонус-скрин (7 спинов)', run: () => UXFX.showScreen('bonus', { spins: 7 }) },
+        ] },
         { title: 'Смена экрана', items: [
           { label: 'Упаковка (без смены режима)', run: () => UXFX.giftWrap(() => {}) },
         ] },

@@ -748,7 +748,7 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 }
 
 /* ---------- Gift wrap: base <-> bonus transition (js/uniqorn-christmas/giftwrap.js) ---------- */
-.gift-wrap { position: absolute; inset: 0; z-index: 45; overflow: hidden; pointer-events: auto; --gw-rib: clamp(46px, 11vmin, 120px); }
+.gift-wrap { position: absolute; inset: 0; z-index: 60; /* over the preview screens (50) */ overflow: hidden; pointer-events: auto; --gw-rib: clamp(46px, 11vmin, 120px); }
 .gift-wrap__sheet {
   position: absolute; top: -2%; bottom: -2%; width: 56%;
   filter: drop-shadow(0 0 10px rgba(30, 0, 8, 0.75));
@@ -788,3 +788,33 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   background: radial-gradient(circle, #fff 0 12%, rgba(255, 230, 150, 0.9) 22%, rgba(255, 200, 80, 0) 62%);
   mix-blend-mode: screen; pointer-events: none;
 }
+
+/* ---------- Preview screens: feature on load, bonus on entering free spins (js/uniqorn-christmas/screensfx.js) ---------- */
+.xmas-fscreen { position: fixed; inset: 0; z-index: 50; opacity: 0; transition: opacity 400ms ease-out; cursor: pointer; overflow: hidden; }
+.xmas-fscreen[hidden] { display: none; }
+.xmas-fscreen.is-open { opacity: 1; }
+.xmas-fscreen.is-closing { opacity: 0; transition-duration: 500ms; }
+/* the room itself, blurred and darkened, slowly settling */
+.xmas-fscreen::before {
+  content: ''; position: absolute; inset: -40px;
+  background: var(--fs-bg) center / cover no-repeat;
+  filter: blur(10px) brightness(0.55) saturate(1.1);
+}
+.xmas-fscreen.is-open::before { animation: xmas-fscreen-zoom 1.4s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes xmas-fscreen-zoom { from { transform: scale(1.12); } }
+.xmas-fscreen::after {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(40, 6, 18, 0.15) 0%, rgba(20, 2, 10, 0.7) 75%, rgba(10, 0, 6, 0.85) 100%);
+}
+.xmas-fscreen[data-kind="bonus"]::before { filter: blur(12px) brightness(0.45) saturate(1.2) hue-rotate(-8deg); }
+.xmas-fscreen__canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+.xmas-fscreen__count {
+  position: absolute; z-index: 2; pointer-events: none;
+  transform: translate(-50%, calc(-50% - 0.11em));
+  font-family: 'Grinched', sans-serif; line-height: 1; letter-spacing: 0.04em; white-space: nowrap;
+  background: linear-gradient(180deg, #ceff4a 0%, #60cd22 50%, #28961a 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 2px #b4e90e;
+  filter: drop-shadow(0 5px 0 #00540a) drop-shadow(0 6px 10px rgba(0, 18, 2, 0.9));
+}
+.xmas-fscreen__count[hidden] { display: none; }
