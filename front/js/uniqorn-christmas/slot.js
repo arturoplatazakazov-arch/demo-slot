@@ -921,10 +921,26 @@ const BONUS_INTRO_HOLD_MS = 3000;
 // the black, swap the bonus screen in behind the still-opaque black, then lift
 // the blackout to reveal it. Shared by the real scatter trigger (app.js) and the
 // dev mode toggle, since both enter the bonus through setFreeSpinsMode.
+// Then the screen is gift-wrapped (js/uniqorn-christmas/giftwrap.js): the bonus screen goes
+// in and the blackout lifts while the paper covers everything, and the paper tears open on it.
 async function enterBonusTransition(amount = 0) {
   pushScreenDim(true);
   await wait(DIM_TRANSITION_MS);
   await playPopupSequence('bonusSpinsWin', amount, BONUS_INTRO_HOLD_MS, { ownDim: false });
+  if (window.UXFX && UXFX.giftWrap) {
+    try {
+      await UXFX.giftWrap(() => {
+        applyModeScreen('freespins');
+        popScreenDim(true);
+      });
+    } finally {
+      if (document.getElementById('screen').dataset.mode !== 'freespins') {
+        applyModeScreen('freespins');
+        popScreenDim(true);
+      }
+    }
+    return;
+  }
   applyModeScreen('freespins');
   await wait(DIM_TRANSITION_MS);
   popScreenDim(true);
@@ -942,6 +958,11 @@ function setFreeSpinsMode(active, amount = 0) {
   Sound.playMusic(next === 'freespins' ? 'bonus' : 'base');
 
   if (next === 'freespins') return enterBonusTransition(amount);
+
+  // back to the base game: the bonus screen is wrapped up and opens on the base one
+  if (window.UXFX && UXFX.giftWrap) {
+    return UXFX.giftWrap(() => applyModeScreen(next)).catch(() => applyModeScreen(next));
+  }
 
   return withScreenDim(
     async () => {
@@ -970,7 +991,10 @@ function popupShell(cfg) {
   root.style.setProperty('--popup-w', cfg.w);
   root.style.setProperty('--popup-w-mob', cfg.wMob);
   if (isMobileLayout()) root.classList.add('is-mobile');
-  if (cfg.rays) {
+  // the plate's Spine (js/uniqorn-christmas/popupfx.js) brings its own rays and light
+  const spine = !!(window.UXFX && UXFX.popupReady && UXFX.popupReady(cfg.plate));
+  if (spine) root.classList.add('is-spine');
+  if (cfg.rays && !spine) {
     for (const kind of ['glow', 'star']) {
       const rays = document.createElement('img');
       rays.className = `game-popup__rays is-${kind}`;
@@ -1031,6 +1055,18 @@ function fitPopupText(node) {
   }
 }
 
+// The plate's Spine skeleton, if it can be had within `ms` (else the flat PNG + CSS).
+function popupSpineReady(plate, ms = 700) {
+  if (!window.UXFX || !UXFX.popupLoad) return Promise.resolve();
+  return Promise.race([UXFX.popupLoad(plate), wait(ms)]);
+}
+
+// Starts the plate's Spine on a popup node that went .is-in; null when it is the flat PNG.
+function showPopupSpine(node, plate) {
+  if (!node.classList.contains('is-spine') || !UXFX.popupShow) return null;
+  return UXFX.popupShow(node, plate);
+}
+
 function whenArtReady(node, fn) {
   const art = node.querySelector('.game-popup__art');
   if (!art || art.complete) fn();
@@ -1050,12 +1086,14 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
     // popup is built, so anything that throws in between must not be able to
     // leave the screen dimmed forever with no popup on it.
     let node = null;
+    let spine = null;
     let dimmed = false;
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(safetyTimer);
+      if (spine) spine.drop();
       if (node) node.remove();
       if (dimmed) popScreenDim(opaque);
       resolve();
@@ -1064,24 +1102,28 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
 
     (async () => {
       Sound.playSfx('popupOpen');
+      const ready = popupSpineReady(POPUP_CONFIG[key].plate);
       if (ownDim) {
         pushScreenDim(opaque);
         dimmed = true;
         await wait(DIM_TRANSITION_MS);
       }
+      await ready;
 
       node = buildPopupNode(key, amount);
       document.getElementById('screen').appendChild(node);
       whenArtReady(node, () => fitPopupText(node));
       void node.offsetWidth; // commit the pre-enter state before transitioning
       node.classList.add('is-in');
+      spine = showPopupSpine(node, POPUP_CONFIG[key].plate);
       fx('popup', key);
 
       await wait(POPUP_ENTER_MS + holdMs);
       Sound.playSfx('popupClose');
       node.classList.remove('is-in');
       node.classList.add('is-out');
-      await wait(POPUP_EXIT_MS);
+      if (spine) await spine.end();
+      else await wait(POPUP_EXIT_MS);
       finish();
     })().catch((err) => {
       console.error(`popup "${key}" failed — closing it so the screen isn't left dimmed:`, err);
@@ -1118,6 +1160,7 @@ function openBuyBonusDialog({ spins, quote, prevBet, currency = '' }) {
     overlay.setAttribute('aria-label', 'Buy bonus spins');
 
     const node = popupShell(cfg);
+    let spine = null;
     node.classList.add('buy-popup');
     popupText(node, cfg.text, String(spins), { count: true });
     popupText(node, BUY_PRICE_RECT, quote.affordable ? formatPopupMoney(quote.cost) : 'NOT ENOUGH BALANCE');
@@ -1160,7 +1203,8 @@ function openBuyBonusDialog({ spins, quote, prevBet, currency = '' }) {
       node.classList.add('is-out');
       popScreenDim();
       buyDialogOpen = false;
-      setTimeout(() => overlay.remove(), POPUP_EXIT_MS);
+      if (spine) spine.end().then(() => overlay.remove());
+      else setTimeout(() => overlay.remove(), POPUP_EXIT_MS);
       resolve(result);
     }
     overlay.addEventListener('click', (event) => {
@@ -1175,6 +1219,7 @@ function openBuyBonusDialog({ spins, quote, prevBet, currency = '' }) {
       whenArtReady(node, () => fitPopupText(node));
       void node.offsetWidth; // commit the pre-enter state before transitioning
       node.classList.add('is-in');
+      spine = showPopupSpine(node, cfg.plate);
       if (!confirmBtn.disabled) confirmBtn.focus({ preventScroll: true });
     } catch (err) {
       console.error('buy dialog failed to open:', err);
@@ -1320,7 +1365,7 @@ function preloadAssets() {
   const tasks = [];
   for (const code of SYMBOL_CODES) tasks.push(track(preloadImage(symbolSrc(code))));
   for (const cfg of Object.values(POPUP_CONFIG)) tasks.push(track(preloadImage(popupPlateSrc(cfg.plate))));
-  for (const name of ['santa.png', 'table.png', 'logo.png', 'plate_counter.png', 'buy_bonus.png',
+  for (const name of ['santa_asleep.png', 'table.png', 'logo.png', 'plate_counter.png', 'buy_bonus.png',
     'lastwin_row.png', isMobileLayout() ? 'frame_mob.png' : 'frame_desk.png']) {
     tasks.push(track(preloadImage(`${ASSET_ROOT}/img/${name}`)));
   }

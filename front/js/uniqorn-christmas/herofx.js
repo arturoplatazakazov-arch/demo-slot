@@ -85,7 +85,9 @@
       inst.animationState.addListener({ complete: onComplete });
       stage.addBase(inst);
       inst.play('asleep', true);
-      heroImg.style.visibility = 'hidden';
+      // the static picture IS the asleep clip's first frame (rendered from this skeleton), so
+      // the swap is invisible — hide it only once the canvas has actually drawn a frame
+      requestAnimationFrame(() => requestAnimationFrame(() => { heroImg.style.visibility = 'hidden'; }));
     })
     .catch((e) => console.warn('[uxfx] hero', e));
 

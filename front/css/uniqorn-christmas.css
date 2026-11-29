@@ -152,7 +152,7 @@ body {
   z-index: 1;
   pointer-events: none;
   transform-origin: 50% 100%;
-  animation: hero-idle 4.6s ease-in-out infinite;
+  /* no CSS breath: the picture is the Spine hero's first frame and must match it at the swap */
 }
 .table { left: 0; top: 532px; width: 473px; height: 423.4px; z-index: 2; pointer-events: none; }
 @keyframes hero-idle {
@@ -462,6 +462,16 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 }
 .game-popup__rays.is-glow { width: 135%; transform: translate(-50%, -50%); opacity: 0.85; }
 .game-popup__rays.is-star { width: 183%; transform: translate(-50%, -50%); animation: popup-rays-spin 14s linear infinite; mix-blend-mode: screen; }
+/* Spine plate (js/uniqorn-christmas/popupfx.js): the skeleton draws the plate and its light on
+   .popup-fx; the box keeps its size (the hidden <img>) and only fades the amount / buttons in
+   once the plate has landed (`start` lands at 0.42 s) and out as `end` starts. */
+.popup-fx { inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
+.game-popup.is-spine,
+.game-popup.is-spine.is-in,
+.game-popup.is-spine.is-out { transform: translate(-50%, -50%); }
+.game-popup.is-spine { transition: opacity 260ms ease 380ms; }
+.game-popup.is-spine.is-out { transition: opacity 140ms ease; }
+.game-popup.is-spine .game-popup__art { visibility: hidden; }
 @keyframes popup-rays-spin {
   from { transform: translate(-50%, -50%) rotate(0deg); }
   to   { transform: translate(-50%, -50%) rotate(360deg); }
@@ -735,4 +745,46 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 @keyframes xmas-spark {
   0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
   50%      { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
+}
+
+/* ---------- Gift wrap: base <-> bonus transition (js/uniqorn-christmas/giftwrap.js) ---------- */
+.gift-wrap { position: absolute; inset: 0; z-index: 45; overflow: hidden; pointer-events: auto; --gw-rib: clamp(46px, 11vmin, 120px); }
+.gift-wrap__sheet {
+  position: absolute; top: -2%; bottom: -2%; width: 56%;
+  filter: drop-shadow(0 0 10px rgba(30, 0, 8, 0.75));
+  will-change: transform;
+}
+.gift-wrap__sheet.is-l { left: 0; transform: translateX(-102%); }
+.gift-wrap__sheet.is-r { right: 0; transform: translateX(102%); }
+.gift-wrap__paper {
+  position: absolute; inset: 0;
+  background:
+    /* folds and sheen: soft diagonal light bands + a darker rim, so it reads as paper */
+    linear-gradient(115deg, rgba(255, 255, 255, 0) 20%, rgba(255, 235, 220, 0.16) 32%, rgba(255, 255, 255, 0) 44%,
+      rgba(40, 0, 10, 0.18) 58%, rgba(255, 255, 255, 0) 70%, rgba(255, 235, 220, 0.12) 84%, rgba(255, 255, 255, 0) 94%),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(30, 0, 8, 0.45) 100%),
+    url('../img/uniqorn-christmas/gift/paper.jpg?v=1') 0 0 / clamp(220px, 34vmin, 420px) repeat;
+}
+.gift-wrap__sheet.is-r .gift-wrap__paper { background-position: 0 0, 0 0, 17px 31px; }
+.gift-wrap__ribbon { position: absolute; filter: drop-shadow(0 3px 6px rgba(40, 10, 0, 0.6)); will-change: transform; }
+.gift-wrap__ribbon.is-v {
+  left: 50%; top: 0; bottom: 0; width: var(--gw-rib);
+  transform: translate(-50%, -100%);
+  background: url('../img/uniqorn-christmas/gift/ribbon_v.png?v=1') 0 0 / 100% auto repeat-y;
+}
+.gift-wrap__ribbon.is-h {
+  top: 50%; left: 0; right: 0; height: var(--gw-rib);
+  transform: translateY(-50%) scaleX(0); transform-origin: 0 50%;
+  background: url('../img/uniqorn-christmas/gift/ribbon.png?v=1') 0 0 / auto 100% repeat-x;
+}
+.gift-wrap__bow {
+  position: absolute; left: 50%; top: 50%; width: clamp(200px, 46vmin, 520px);
+  transform: translate(-50%, -50%) scale(0); opacity: 0;
+  filter: drop-shadow(0 8px 14px rgba(40, 10, 0, 0.6));
+}
+.gift-wrap__bow img { display: block; width: 100%; height: auto; transform: translateY(20%); } /* the knot (30% down) on the crossing */
+.gift-wrap__spark {
+  position: absolute; left: 50%; top: 50%; width: 3.2vmin; height: 3.2vmin; opacity: 0;
+  background: radial-gradient(circle, #fff 0 12%, rgba(255, 230, 150, 0.9) 22%, rgba(255, 200, 80, 0) 62%);
+  mix-blend-mode: screen; pointer-events: none;
 }
