@@ -38,6 +38,7 @@
     awakeUntil = performance.now() + AWAKE_MS;
     const cur = current();
     if (cur === 'asleep' || cur === 'doze') {
+      if (window.Sound) Sound.playSfx('heroWake');
       inst.play('wake', false);
       inst.queue('drowsy', true, 0);
     }
@@ -58,6 +59,7 @@
     }
     if (!pointedLast && isBase() && Math.random() < POINT_CHANCE) {
       pointedLast = true;
+      if (window.Sound) Sound.playSfx('heroPoint');
       inst.play('point', false);
       inst.queue('drowsy', true, 0);
       return;
@@ -91,5 +93,14 @@
     })
     .catch((e) => console.warn('[uxfx] hero', e));
 
-  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood });
+  // DEV pult: play one clip, then back to the loop it belongs to
+  function heroPlay(clip) {
+    if (!inst) return;
+    awakeUntil = performance.now() + AWAKE_MS;
+    if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
+    inst.play(clip, false);
+    inst.queue(clip === 'doze' ? 'asleep' : 'drowsy', true, 0);
+  }
+
+  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood, heroPlay });
 })();

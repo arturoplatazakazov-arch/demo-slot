@@ -134,7 +134,8 @@
     }
 
     // --- global mute (the bar's sound button) -------------------------------
-    let muted = localStorage.getItem('slot.muted') === '1';
+    let muted = false;
+    try { muted = localStorage.getItem('slot.muted') === '1'; } catch (e) { /* storage blocked */ }
 
     // --- listeners (dev log) ------------------------------------------------
     const listeners = new Set();
@@ -312,7 +313,9 @@
       if (currentMusicEl) currentMusicEl.pause();
       currentMusicKey = key;
       currentMusicEl = null;
-      if (!path) return;
+      // muted = paused, not volume 0: iOS WebKit (Safari, Telegram on iPhone) ignores
+      // HTMLMediaElement.volume, so a silent track kept playing at full loudness there
+      if (!path || muted) return;
       const a = musicEl(path);
       a.volume = musicVolumeFor(key);
       if (a.readyState > 0) a.currentTime = 0;
@@ -354,8 +357,11 @@
     }
     function setMuted(value) {
       muted = !!value;
-      localStorage.setItem('slot.muted', muted ? '1' : '0');
+      try { localStorage.setItem('slot.muted', muted ? '1' : '0'); } catch (e) { /* private mode */ }
       refreshMusicVolume();
+      // pause / resume the music itself (see playMusic: iOS ignores the volume)
+      if (muted && currentMusicEl) currentMusicEl.pause();
+      else if (!muted && musicUnlocked && (currentMusicKey || pendingMusic)) playMusic(currentMusicKey || pendingMusic, { force: true });
       if (muted) for (const k of Object.keys(live)) stopSfx(k, 60);
       syncMuteButtons();
     }

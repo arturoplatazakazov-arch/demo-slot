@@ -83,7 +83,7 @@
     const fill = 'forwards';
     try {
       // ---- wrap ----
-      sfx('cascadeDrop');
+      sfx('wrapIn');
       const inL = l.animate([{ transform: 'translateX(-102%)' }, { transform: 'translateX(1.5%)', offset: 0.8 }, { transform: 'translateX(0)' }],
         { duration: 560, easing: 'cubic-bezier(.3,.8,.35,1)', fill });
       r.animate([{ transform: 'translateX(102%)' }, { transform: 'translateX(-1.5%)', offset: 0.8 }, { transform: 'translateX(0)' }],
@@ -96,7 +96,7 @@
       const inH = rh.animate([{ transform: 'translateY(-50%) scaleX(0)' }, { transform: 'translateY(-50%) scaleX(1)' }],
         { duration: 300, easing: 'cubic-bezier(.25,.9,.3,1)', fill });
       await inH.finished;
-      sfx('popupOpen');
+      sfx('wrapBow');
       bowWrap.animate([
         { transform: 'translate(-50%, -50%) scale(0) rotate(-25deg)', opacity: 0 },
         { transform: 'translate(-50%, -50%) scale(1.18) rotate(6deg)', opacity: 1, offset: 0.55 },
@@ -111,7 +111,7 @@
       await wait(320);
 
       // ---- unwrap ----
-      sfx('popupClose');
+      sfx('wrapOut');
       bowWrap.animate([
         { transform: 'translate(-50%, -50%) scale(1) rotate(0deg)' },
         { transform: 'translate(-50%, -50%) scale(1.22) rotate(-6deg)', offset: 0.25 },
@@ -125,7 +125,6 @@
       rh.animate([{ transform: 'translateY(-50%) translateX(0)' }, { transform: 'translateY(-50%) translateX(105%)' }],
         { duration: 340, easing: 'cubic-bezier(.6,0,.8,.4)', fill });
       await wait(160);
-      sfx('cascadeDrop');
       const outL = l.animate([
         { transform: 'translateX(0) rotate(0deg)' },
         { transform: 'translateX(-4%) rotate(-1.5deg)', offset: 0.2 },

@@ -23,7 +23,7 @@ const gameState = {
 const BUY_BONUS_COST_MULTIPLIER = 100;
 const BUY_BONUS_SPINS = 7;
 
-const WIN_TIER_SOUNDS = { bigWin: 'bigWin', epicWin: 'epicWin', megaWin: 'megaWin' };
+const WIN_TIER_SOUNDS = { bigWin: 'bigWin', epicWin: 'epicWin', megaWin: 'megaWin', bonusSpinsTotalWin: 'bonusTotalWin' };
 
 function formatNumber(n) {
   return Number(n).toLocaleString('en-US');
@@ -110,8 +110,8 @@ async function applySpinResult(data, totalWinFromCascades) {
   }
 }
 
-async function runSpin(request) {
-  if (gameState.isSpinning || !gameState.sessionId || buyDialogOpen) return;
+async function runSpin(request, { dev = false } = {}) {
+  if (gameState.isSpinning || (!gameState.sessionId && !dev) || buyDialogOpen) return;
   gameState.isSpinning = true;
 
   const spinBtn = document.querySelector('[data-action="spin"]');
@@ -133,6 +133,10 @@ async function runSpin(request) {
     gameState.isSpinning = false;
   }
 }
+
+// DEV pult (js/uniqorn-christmas/dev.js): a front-only fake response through the real spin
+// flow — no session needed, so it works without the backend / access code too.
+window.__devSpin = (data) => runSpin(async () => data, { dev: true });
 
 function setupSpinButton() {
   document.querySelector('[data-action="spin"]').addEventListener('click', () => {

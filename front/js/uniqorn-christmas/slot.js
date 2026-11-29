@@ -735,6 +735,7 @@ async function celebrateStep(step, removedByCol) {
 function flyTokenToBadge(info) {
   const badge = document.querySelector('.multi-counter');
   if (!badge) return Promise.resolve();
+  Sound.playSfx('multiplierToken');
 
   const startRect = info.cell.getBoundingClientRect();
   const endRect = badge.getBoundingClientRect();
@@ -926,6 +927,7 @@ const BONUS_INTRO_HOLD_MS = 3000;
 async function enterBonusTransition(amount = 0) {
   pushScreenDim(true);
   await wait(DIM_TRANSITION_MS);
+  Sound.playSfx('fsWin');
   await playPopupSequence('bonusSpinsWin', amount, BONUS_INTRO_HOLD_MS, { ownDim: false });
   if (window.UXFX && UXFX.giftWrap) {
     try {
@@ -1233,6 +1235,7 @@ function openBuyBonusDialog({ spins, quote, prevBet, currency = '' }) {
 
 function setupDevPanel() {
   const toggleBtn = document.getElementById('devToggle');
+  if (!toggleBtn) return; // the old button row is gone: the DEV pult (js/uniqorn-christmas/dev.js) replaced it
   toggleBtn.addEventListener('click', () => {
     const next = document.getElementById('screen').dataset.mode === 'base' ? 'freespins' : 'base';
     setFreeSpinsMode(next === 'freespins', 7); // demo spins count for the intro popup
