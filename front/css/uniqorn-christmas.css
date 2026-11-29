@@ -807,7 +807,9 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   background: radial-gradient(ellipse at 50% 45%, rgba(40, 6, 18, 0.15) 0%, rgba(20, 2, 10, 0.7) 75%, rgba(10, 0, 6, 0.85) 100%);
 }
 .xmas-fscreen[data-kind="bonus"]::before { filter: blur(12px) brightness(0.45) saturate(1.2) hue-rotate(-8deg); }
-.xmas-fscreen__canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+/* pointer-events: none — the Spine runtime's own touch handler on its canvas calls preventDefault
+   on touchstart/touchend, which kills the tap's click on phones (the screen could not be closed) */
+.xmas-fscreen__canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .xmas-fscreen__count {
   position: absolute; z-index: 2; pointer-events: none;
   transform: translate(-50%, calc(-50% - 0.11em));
