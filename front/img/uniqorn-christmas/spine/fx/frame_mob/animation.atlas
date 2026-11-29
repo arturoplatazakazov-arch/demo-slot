@@ -1,5 +1,5 @@
-animation.png?v=opt2
-size:1854,519
+animation.png?v=fx3
+size:1800,519
 filter:Linear,Linear
 pma:true
 sweep0
@@ -44,5 +44,3 @@ halo
 bounds:1208,0,516,458
 glint
 bounds:1726,0,72,72
-dot
-bounds:1800,0,52,52
