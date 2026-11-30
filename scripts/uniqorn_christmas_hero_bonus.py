@@ -40,6 +40,11 @@ def _mod(name, file):
 
 
 sa = _mod("symanim", "uniqorn_christmas_symbol_anims.py")
+ha = _mod("ha", "uniqorn_christmas_hero_art.py")
+FACES = ROOT / "front/img/uniqorn-christmas/src/hero_bonus/faces"
+# the faces were redrawn by ChatGPT from the hero on a white 1179 square (hero-bonus.png pasted at
+# (0, 28)); only the area of the face that changed is kept, in hero-bonus.png px
+FACE_BOX = (395, 165, 760, 545)   # (soft edges; the left side clears the ear)
 OUT = ROOT / "front/img/uniqorn-christmas/spine/hero_bonus"
 KEEP = ROOT / "front/img/uniqorn-christmas/src/hero_bonus"
 FW, FH = 1312, 1172
@@ -237,6 +242,46 @@ def build(src_dir):
     rig.setup_att["unicorn"] = "unicorn"
     print("hero mesh: verts", len(verts), "tris", len(tris) // 3)
 
+    # ---- faces (2026-11-30): blink, wide grin, "yu" pout, "hoo" O — replacement face patches on the
+    # head bone, so they ride the head's nods
+    hero_a = np.array(hero_png).astype(np.float32)
+    sq = np.full((1179, 1179, 3), 255, np.float32)
+    al_ = hero_a[..., 3:4] / 255
+    sq[28:28 + hero_a.shape[0], :hero_a.shape[1]] = hero_a[..., :3] * al_ + 255 * (1 - al_)
+    fx0, fy0, fx1, fy1 = FACE_BOX
+    box = np.zeros((1179, 1179), bool)
+    box[fy0 + 28:fy1 + 28, fx0:fx1] = True
+    for k in ("blink", "grin", "yu", "hoo"):
+        g = np.array(Image.open(FACES / f"gen_{k}.png").convert("RGB")).astype(np.float32)
+        g = cv2.resize(g, (1179, 1179), interpolation=cv2.INTER_AREA)
+        w = ha.ecc(sq, g, scale=.5)                                # whole-figure fit
+        g = ha.warp_to(g, w, (1179, 1179))
+        hm = cv2.dilate(box.astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
+        w2 = ha.ecc(sq, g, mask=hm, scale=1.0)                     # then the head
+        g = ha.warp_to(g, w2, (1179, 1179))
+        ch = ha.changed(g, sq, 24, 2.0) & box
+        ch = ha.components(ch, 150)
+        ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((35, 35), np.uint8)) > 0
+        ch = ha.fill_holes(ch)
+        # a soft frame (not the hard box), so the patch never ends on a straight seam
+        soft_box = cv2.GaussianBlur(cv2.erode(box.astype(np.uint8), np.ones((31, 31), np.uint8)).astype(np.float32), (0, 0), 14)
+        m = ha.feather(ch, 10, 6.0) * soft_box
+        ring = (m > .05) & (m < .5)
+        patch = np.dstack([g, m * 255])
+        patch = ha.tone_match(patch, np.dstack([sq, np.full(sq.shape[:2], 255.0)]), ring & ~ha.changed(g, sq, 12, 2.0))
+        patch = patch[28:28 + hero_a.shape[0], :hero_a.shape[1]]
+        # never paint the redraw's white background: keep the hero's own silhouette, plus whatever the
+        # new face draws that isn't near-white paper (a jaw dropped below the old chin)
+        gg = g[28:28 + hero_a.shape[0], :hero_a.shape[1]]
+        ink = cv2.GaussianBlur((gg.min(-1) < 232).astype(np.float32), (0, 0), 1.2)
+        patch[..., 3] *= np.maximum(hero_a[..., 3] / 255, ink)
+        pim = Image.fromarray(np.clip(patch, 0, 255).astype(np.uint8), "RGBA")
+        pim.save(KEEP / f"face_{k}.png")
+        pf = np.zeros((FH, FW, 4), np.float32)
+        place(pf, pim, HO[0], HO[1], HK)
+        rig.part(f"face_{k}", pf, "head", visible=False)
+        print("face", k, "area", int(ch.sum()))
+
     # ---- effects (all transparent in the setup pose)
     rig.regions["ember"] = glow_img(96, (255, 120, 40), core=.25)
     rig.regions["warm"] = glow_img(128, (255, 190, 110))
@@ -288,27 +333,39 @@ def build(src_dir):
         fr["b:ember_b"] = {"scale": (.8 + .35 * p * k, .8 + .35 * p * k)}
         show(fr, "ember", (.35 + .45 * p) * k)
 
+    def blink(fr, t, t0, d=.16):
+        k = clamp((t - t0) / .05) * clamp((t0 + d - t) / .05)
+        if k > 0:
+            show(fr, "face_blink", k)
+
     def idle(t):
         fr = {}
         breath(fr, t)
         feet(fr, t, .6)
         ember(fr, t)
         smoke(fr, t)
+        blink(fr, t, 1.2)
+        blink(fr, t, 4.1)
+        blink(fr, t, 4.45, .14)
+        # now and then the smirk widens into a grin, as if at a thought
+        show(fr, "face_grin", .9 * clamp((t - 2.3) / .25) * clamp((3.3 - t) / .3))
         return fr
 
-    W_D = 2.4
+    W_D = 3.0
 
     def win(t):
-        """a chuckle: three quick bounces in the chair, the glass up for a toast, a puff of smoke"""
+        """a chuckle in the chair: the seat never moves (user 2026-11-30) — the chest heaves with the
+        laugh, the head nods, the glass is lifted for a toast and clinks, the boots kick, a puff of
+        smoke, the ember flares, sparkles at the glass; ends back on idle"""
         fr = {}
-        env = bump(t, 0.0, W_D) if False else clamp(t / .15) * clamp((W_D - t) / .45)
-        hop = abs(math.sin(TAU * t / .5)) * env
+        env = clamp(t / .2) * clamp((W_D - t) / .45)
+        laugh = math.sin(TAU * t / .34)
         lift = ease(clamp((t - .1) / .35)) * ease(clamp((W_D - .25 - t) / .5))
-        breath(fr, t, 3.0, 1.0 + 1.2 * env, head=(-2.2 * hop + 1.2 * lift, 0, 4 * hop))
-        fr["b:root_b"] = {"translate": (0, 9 * hop), "scale": (1 + .006 * hop, 1 - .01 * hop)}
-        fr["b:arm_l"] = {"rotate": -3.6 * lift - .6 * hop}
-        fr["b:arm_r"] = {"rotate": 1.2 * hop}
-        feet(fr, t, .6 + 2.0 * env, period=.5)
+        breath(fr, t, 3.0, 1.0, head=(1.5 * laugh * env + .8 * lift, 0, 2.0 * env * (1 + laugh)))
+        fr["b:chest"] = {"scale": (1 + .004 * env * (1 + laugh), 1 + .012 * env * (1 + laugh))}
+        fr["b:arm_l"] = {"rotate": -3.0 * lift + .9 * math.sin(TAU * t / .26) * env}
+        fr["b:arm_r"] = {"rotate": .7 * laugh * env}
+        feet(fr, t, .6 + 1.6 * env, period=.68)
         ember(fr, t, 1 + 1.2 * env, period=.5)
         smoke(fr, t + 1.0, 1.2, 1.0 + .6 * env, rise=230)
         show(fr, "toast", .55 * lift * (0.8 + .2 * math.sin(TAU * t / .4)))
@@ -318,13 +375,24 @@ def build(src_dir):
             k = math.sin(math.pi * clamp((t - .25 - ph) / .55)) ** 2 + .8 * math.sin(math.pi * clamp((t - 1.1 - ph) / .55)) ** 2
             show(fr, f"st{i}", k * lift)
             fr[f"b:st{i}"] = {"scale": (.4 + 1.0 * k, .4 + 1.0 * k), "rotate": 90 * t}
+        # the face: grin, a quick "yu", a long "hoo-oo" with the head thrown back, grin, neutral
+        def seg_(a, b, f=.06):
+            return clamp((t - a) / f) * clamp((b - t) / f)
+        yu, hoo = seg_(.42, .72), seg_(.72, 1.75, .07)
+        grin = max(seg_(.05, .45), seg_(1.72, W_D - .25, .12))
+        show(fr, "face_grin", grin)
+        show(fr, "face_yu", yu)
+        show(fr, "face_hoo", hoo)
+        hb = fr["b:head"]
+        hb["rotate"] = hb.get("rotate", 0) + 2.6 * ease(clamp((t - .72) / .25)) * clamp((1.75 - t) / .25)
+        tx, ty = hb.get("translate", (0, 0))
+        hb["translate"] = (tx - 3 * hoo, ty + 5 * hoo)
         return fr
 
     def anticipation(t):
         """2 s loop: leans in, eyes on the reels; the ember burns hot, short quick puffs"""
         fr = {}
         breath(fr, t, 1.0, 1.4, head=(-1.4, 4, -3), drift=2.0, lean=-1.2)
-        fr["b:root_b"] = {"translate": (0, 1.5 * math.sin(TAU * t / .25))}
         feet(fr, t, 1.4, period=.5)
         ember(fr, t, 1.8, period=.5)
         smoke(fr, t, 1.0, 1.2, rise=140)

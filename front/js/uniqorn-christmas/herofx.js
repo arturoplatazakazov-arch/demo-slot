@@ -7,8 +7,8 @@
 // Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '20';
-  const VER_BONUS = '1';
+  const VER = '22';
+  const VER_BONUS = '4';
   const AWAKE_MS = 14000;
   const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
@@ -70,6 +70,7 @@
     const cur = current();
     if (mood === 'cheer') {
       if (cur !== 'win') {
+        if (window.Sound) Sound.playSfx('heroWoohoo');
         bonusInst.play('win', false);
         bonusInst.queue('idle', true, 0);
       }
@@ -173,5 +174,5 @@
     inst.queue(clip === 'doze' ? 'asleep' : 'drowsy', true, 0);
   }
 
-  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood, heroPlay });
+  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood, heroPlay, heroInst: () => inst });
 })();

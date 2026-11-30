@@ -66,6 +66,10 @@ BOOT_L = [(150, 780), (250, 760), (340, 790), (400, 850), (470, 900), (480, 1000
           (250, 1110), (170, 1000), (145, 880)]
 BOOT_R = [(1100, 790), (1200, 780), (1265, 830), (1270, 950), (1220, 1080), (1140, 1115), (1050, 1100),
           (960, 1060), (920, 990), (930, 900), (1000, 850), (1060, 820)]
+# the toast redraw (poses/gen_toast.png, santa_src px): the raised arm + glass, and the head
+TOAST_ARM = [(95, 80), (338, 80), (338, 318), (312, 430), (300, 560), (330, 690), (210, 760), (85, 700), (75, 450)]
+TOAST_SHOULDER = (250, 640)
+TOAST_HEAD = [(338, 0), (795, 0), (805, 380), (765, 428), (700, 450), (470, 455), (425, 430), (385, 404), (338, 330)]
 JOINTS = {"root": (640, 1000), "chest": (640, 815), "head": (600, 440), "arm_l": (300, 455),
           "arm_r": (840, 475), "foot_l": (440, 915), "foot_r": (975, 925)}
 FACE_BOX = (415, 160, 790, 455)       # x0, y0, x1, y1 (santa_src px)
@@ -292,6 +296,24 @@ def build():
     # (poses/gen_toast.png, 2026-11-30); only the area that differs from the start pose is kept
     toast_rgb, _ = register(POSES / "gen_toast.png", ref)
     toast = cut_white(toast_rgb, orig[..., 3])
+    # the raised cuff meets the white background in the redraw: the cut leaves ragged bits along it
+    # ("broken textures under the arm") — open the silhouette there and re-feather its edge
+    zone = field(TOAST_ARM, 1) > .5
+    zone = cv2.dilate(zone.astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
+    solid = (toast[..., 3] > 128).astype(np.uint8)
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+    clean = cv2.morphologyEx(solid, cv2.MORPH_OPEN, ker)
+    clean = ha.components(clean > 0, 3000)
+    soft = cv2.GaussianBlur(clean.astype(np.float32), (0, 0), 1.0)
+    toast[..., 3] = np.where(zone, np.minimum(toast[..., 3], soft * 255), toast[..., 3])
+    # and the fur the cut took for background (white enclosed by the figure): small holes there are
+    # filled back with the redraw's own pixels
+    n, lab, st, _ = cv2.connectedComponentsWithStats((1 - clean).astype(np.uint8))
+    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    holes = np.isin(lab, [i for i in range(1, n) if i not in border and st[i, cv2.CC_STAT_AREA] < 2500]) & zone
+    holes = cv2.dilate(holes.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    toast[..., :3] = np.where(holes[..., None], toast_rgb, toast[..., :3])
+    toast[..., 3] = np.where(holes, 255, toast[..., 3])
     comp = over(chair, frame(toast))
     d = ha.changed(comp, comp_base, 28, 2.0)
     yy, xx = np.mgrid[0:FH, 0:FW]
@@ -299,9 +321,29 @@ def build():
     d = ha.components(cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)) > 0, 3000)
     d = ha.fill_holes(d)
     m = ha.feather(d, 12, 6.0)
-    ov = comp.copy()
-    ov[..., 3] = comp[..., 3] * m
-    rig.part("pose_toast", ov, "root_b", visible=False)
+    # split into parts on their own bones (2026-11-30, user: "the seat stays still, the limbs, the head
+    # and the breathing move"). The upper body is laid FULLY opaque over the base mesh (not only where
+    # the drawing differs): under the raised arm the base mesh still has the old resting glass arm, and
+    # any gap would show it ("broken textures under the arm"). The arm part sits on top of a body
+    # layer that keeps the arm's own pixels, so its small rotation never opens a hole. The legs keep
+    # the diff mask, so the base mesh's boots still show (and sway) there.
+    def to_frame_mask(poly, blur):
+        f = field(poly, blur)
+        return frame(np.dstack([f * 255] * 4))[..., 3] / 255
+    yyf = np.mgrid[0:FH, 0:FW][0].astype(np.float32)
+    upper = np.clip((s2f((0, 800))[1] - yyf) / 40 + .5, 0, 1)          # 1 above the belt, 0 on the legs
+    w_head = to_frame_mask(TOAST_HEAD, 10)
+    w_arm = to_frame_mask(TOAST_ARM, 8)
+    fig_a = comp[..., 3] / 255
+    body_a = fig_a * np.maximum(upper, m) * (1 - w_head)              # arm pixels stay in the body layer
+    parts = (("toast_body", body_a * (1 - upper) + body_a * upper, "chest"),
+             ("toast_head", fig_a * w_head, "head"),
+             ("toast_arm", fig_a * w_arm * upper, "toast_arm_b"))
+    rig.bone("toast_arm_b", "chest", fxy(s2f(TOAST_SHOULDER)))
+    for nm, a_, bone in parts:
+        ov = comp.copy()
+        ov[..., 3] = a_ * 255
+        rig.part(nm, ov, bone, visible=False)
 
     def show(fr, slot, k):
         fr[f"s:{slot}"] = (1, 1, 1, clamp(k))
@@ -405,14 +447,24 @@ def build():
         return fr
 
     def toast(t):
-        """2.8 s win: a jolt awake into the toast drawing (glass up, big grin), a happy bounce while
-        he holds it, then back to the sleepy pose (the clip after it is 'drowsy')"""
+        """2.8 s win: he jolts awake into the toast drawing (glass up, big grin) and laughs: the seat
+        never moves — only the head nods, the glass arm clinks, the chest heaves with the laugh,
+        the boots kick a little; then back to the sleepy pose (the clip after it is 'drowsy')"""
         fr = {}
         k = clamp((t - .06) / .1) * clamp((2.62 - t) / .14)
-        show(fr, "pose_toast", k)
+        for nm in ("toast_body", "toast_head", "toast_arm"):
+            show(fr, nm, k)
         show(fr, "face_drowsy", 1 - k)
-        hop = math.exp(-((t - .16) / .07) ** 2) * 10 + abs(math.sin(TAU * max(0.0, t - .3) / .55)) * 4 * clamp((2.3 - t) / .4)
-        fr["b:root_b"] = {"translate": (0, hop * k), "scale": (1 + .004 * hop * k, 1 - .006 * hop * k)}
+        env = clamp((t - .12) / .2) * clamp((2.45 - t) / .35)
+        laugh = math.sin(TAU * t / .34)                       # ~3 laughs a second
+        fr["b:chest"] = {"scale": (1 + .004 * env * (1 + laugh), 1 + .012 * env * (1 + laugh))}
+        jolt = math.exp(-((t - .14) / .08) ** 2)
+        fr["b:head"] = {"rotate": (1.6 * laugh * env - 2.2 * jolt), "translate": (0, 2.2 * env * (1 + laugh) + 4 * jolt)}
+        lift = ease(clamp((t - .1) / .3)) * clamp((2.5 - t) / .3)
+        # only the raised drawn arm moves (its own bone); the base mesh's resting arm stays put under it
+        fr["b:toast_arm_b"] = {"rotate": -.8 * lift + .6 * math.sin(TAU * t / .26) * env}
+        fr["b:arm_r"] = {"rotate": .6 * laugh * env}
+        feet(fr, t, 1.0 + 1.6 * env, period=.68)
         return fr
 
     rig.clip("toast", 2.8, toast)

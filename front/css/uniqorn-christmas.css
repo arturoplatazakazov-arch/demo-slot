@@ -628,7 +628,9 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   .bonus-gift1 { left: 440px; top: 1070px; width: 126.5px; height: 124.6px; z-index: 10; }
   .bonus-gift2 { left: 660px; top: 1030px; width: 235.4px; height: 75.4px; z-index: 10; }
   .bonus-table { left: -40px; top: 1068px; width: 213.2px; height: 250.8px; z-index: 11; }
-  .sign-buy-bonus { left: 389px; top: 814px; z-index: 11; }
+  /* lined up like the bonus FS counter: its right edge on the last-wins plates' right edge (676 px)
+     and the same 31 px gap above the first plate (art ink: x 0.5..228.5, y 16.5..92.5 of the box) */
+  .sign-buy-bonus { left: 447.8px; top: 844.1px; z-index: 11; }
   .last-wins { left: 464px; top: 957px; z-index: 11; }
 
   .cascade-banner,
