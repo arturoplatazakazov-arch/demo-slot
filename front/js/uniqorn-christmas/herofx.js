@@ -7,7 +7,8 @@
 // Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '19';
+  const VER = '20';
+  const VER_BONUS = '1';
   const AWAKE_MS = 14000;
   const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
@@ -45,8 +46,66 @@
   }
 
   function setMood(mood) {
-    if (mood === 'cheer' || mood === 'anticipation') wakeUp();
+    if (inst && inst === bonusInst) return bonusMood(mood);
+    if (mood === 'cheer') return toast();
+    if (mood === 'anticipation') wakeUp();
   }
+
+  // a win: he jolts awake into a toast (glass up, big grin), then sits there sleepy ('drowsy');
+  // a win landing while he is still toasting doesn't restart it
+  function toast() {
+    if (!inst || !inst.skeleton.data.findAnimation('toast')) return wakeUp();
+    awakeUntil = performance.now() + AWAKE_MS;
+    if (current() === 'toast') return;
+    if (window.Sound) Sound.playSfx('heroWake');
+    inst.play('toast', false);
+    inst.queue('drowsy', true, 0);
+  }
+
+  // ---- the bonus level's hero (velvet suit, cigar): scripts/uniqorn_christmas_hero_bonus.py, the
+  // same 1312x1172 box, swapped in on the same canvas while the screen is in free spins
+  let baseInst = null;
+  let bonusInst = null;
+  function bonusMood(mood) {
+    const cur = current();
+    if (mood === 'cheer') {
+      if (cur !== 'win') {
+        bonusInst.play('win', false);
+        bonusInst.queue('idle', true, 0);
+      }
+    } else if (mood === 'anticipation') {
+      if (cur !== 'anticipation') bonusInst.play('anticipation', true);
+    } else if (cur === 'anticipation') {
+      bonusInst.play('idle', true);
+    }
+  }
+  function syncMode() {
+    const want = !isBase() && bonusInst ? bonusInst : baseInst;
+    if (!want || want === inst) return;
+    if (inst) stage.removeBase(inst);
+    inst = want;
+    stage.addBase(inst);
+    if (inst === bonusInst) inst.play('idle', true);
+    else inst.play('asleep', true);
+  }
+  function fitBox(i) {
+    i.anchorEl = canvas;
+    i.fit = 1;
+    i.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
+    // the canvas IS the hero box, but it sits inside the CSS-scaled #stage: the engine's fit uses
+    // the on-screen rect while the GL buffer is sized from the unscaled layout box — fill the
+    // buffer directly
+    i._placeInAnchor = function (el) {
+      const b = this.boundsOverride;
+      const sc = Math.min(el.width / b.width, el.height / b.height);
+      this.skeleton.scaleX = this.skeleton.scaleY = sc;
+      this.skeleton.x = -(b.x + b.width / 2) * sc;
+      this.skeleton.y = -(b.y + b.height / 2) * sc;
+    };
+    i.animationState.data.defaultMix = 0.25;
+  }
+  const screenEl = document.getElementById('screen');
+  if (screenEl) new MutationObserver(syncMode).observe(screenEl, { attributes: true, attributeFilter: ['data-mode'] });
 
   // decisions are taken at the end of each sleepy loop
   function onComplete(entry) {
@@ -69,7 +128,7 @@
 
   SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER })
     .then((res) => {
-      inst = res.createInstance();
+      inst = baseInst = res.createInstance();
       inst.anchorEl = canvas;
       inst.fit = 1;
       inst.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
@@ -90,12 +149,24 @@
       // the static picture IS the asleep clip's first frame (rendered from this skeleton), so
       // the swap is invisible — hide it only once the canvas has actually drawn a frame
       requestAnimationFrame(() => requestAnimationFrame(() => { heroImg.style.visibility = 'hidden'; }));
+      return SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero_bonus', { premultipliedAlpha: true, version: VER_BONUS });
+    })
+    .then((res) => {
+      if (!res) return;
+      bonusInst = res.createInstance();
+      fitBox(bonusInst);
+      syncMode();
     })
     .catch((e) => console.warn('[uxfx] hero', e));
 
   // DEV pult: play one clip, then back to the loop it belongs to
   function heroPlay(clip) {
-    if (!inst) return;
+    if (!inst || !inst.skeleton.data.findAnimation(clip)) return;
+    if (inst === bonusInst) {
+      inst.play(clip, clip === 'anticipation');
+      if (clip !== 'anticipation') inst.queue('idle', true, 0);
+      return;
+    }
     awakeUntil = performance.now() + AWAKE_MS;
     if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
     inst.play(clip, false);

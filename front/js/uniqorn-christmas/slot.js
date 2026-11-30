@@ -955,6 +955,7 @@ async function enterBonusTransition(amount = 0) {
 
 function applyModeScreen(next) {
   document.getElementById('screen').dataset.mode = next;
+  updateBgForLayout(); // the bonus level has its own room
 }
 
 function setFreeSpinsMode(active, amount = 0) {
@@ -1304,6 +1305,11 @@ function updateStageScale() {
 // One room for both modes (the PSB's bonus group is empty) — the free spins
 // tint it in CSS. Separate files per device, like the frame.
 function bgSrcFor() {
+  // the bonus level has its own room (the designer's aurora room, img/uniqorn-christmas/bonus/)
+  const screen = document.getElementById('screen');
+  if (screen && screen.dataset.mode === 'freespins') {
+    return `${ASSET_ROOT}/bonus/${isMobileLayout() ? 'bg_mob.jpg' : 'bg_desk.jpg'}`;
+  }
   // mobile: bg_mob_ext.jpg = the PSB room + ~200px of outpainted ceiling / floor each side, so tall
   // phones see the room, not the blurred fill (scripts/uniqorn_christmas_bg_mob_ext.py)
   return `${ASSET_ROOT}/img/${isMobileLayout() ? 'bg_mob_ext.jpg?v=2' : 'bg_desk.jpg'}`;

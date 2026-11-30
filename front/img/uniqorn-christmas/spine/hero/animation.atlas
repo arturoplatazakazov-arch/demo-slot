@@ -1,5 +1,5 @@
-hero.png?v=opt2
-size:1990,2670
+hero.png?v=efaded7d
+size:1990,3548
 filter:Linear,Linear
 pma:true
 chair
@@ -20,3 +20,5 @@ pose_point
 bounds:950,2016,479,654
 face_wink
 bounds:1431,2016,329,255
+pose_toast
+bounds:0,2672,1102,876

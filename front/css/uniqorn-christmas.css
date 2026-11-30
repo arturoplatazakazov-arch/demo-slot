@@ -141,10 +141,23 @@ body {
 .stage .obj { position: absolute; }
 
 .stage-bg { left: 0; top: 0; width: 1932px; height: 940px; z-index: 0; pointer-events: none; }
-/* No bonus room in the PSB yet: the free spins dim the same room to night. */
-.screen[data-mode="freespins"] .stage-bg,
-.screen[data-mode="freespins"] .bg-fill { filter: brightness(0.72) saturate(1.15) hue-rotate(-12deg); }
-.screen[data-mode="freespins"] .bg-fill { filter: blur(18px) brightness(0.4) saturate(1.15) hue-rotate(-12deg); }
+/* Bonus level: the designer's aurora room (img/uniqorn-christmas/bonus/bg_desk.jpg, 1942x941, sits
+   10 px left of the PSB frame, measured on the bonus mockup); slot.js swaps the src by mode. */
+.screen[data-mode="freespins"] .stage-bg { left: -10px; width: 1942px; height: 941px; }
+
+/* Bonus level props, positioned as on the designer's mockup (template-matched, PSB px). Behind
+   the hero: lamp, tree; in front of the armchair: gifts, the turkey table. The base table and the
+   base room's twinkling lights are of the base room only. */
+.bonus-scene { display: none; left: 0; top: 0; width: 0; height: 0; }
+.screen[data-mode="freespins"] .bonus-scene { display: block; }
+.screen[data-mode="freespins"] .table,
+.screen[data-mode="freespins"] .room-lights { display: none !important; }
+.bonus-scene .obj { pointer-events: none; }
+.bonus-lamp { left: 25px; top: 80px; width: 239px; height: 663px; z-index: 0; }
+.bonus-tree { left: 418.8px; top: 0; width: 470.8px; height: 681.9px; z-index: 0; }
+.bonus-gift1 { left: 680px; top: 612px; width: 204px; height: 201px; z-index: 2; }
+.bonus-gift2 { left: 1470px; top: 612px; width: 428px; height: 137px; z-index: 2; }
+.bonus-table { left: 73px; top: 559px; width: 323px; height: 380px; z-index: 3; }
 
 /* ---------- Hero + table (their own layers, to be animated) ---------- */
 .hero {
@@ -246,7 +259,8 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
 
 /* ---------- Counter (x99 board) + free spins ---------- */
 .multi-counter { left: 675px; top: 80px; width: 206px; height: 164px; z-index: 6; }
-.fs-counter { display: none; left: 675px; top: 268px; width: 206px; height: 164px; z-index: 6; }
+/* the bonus pack's BONUS SPINS LEFT plate (274x165, its panel spans x 5-90%, y 17-77%) */
+.fs-counter { display: none; left: 628px; top: 266px; width: 274px; height: 165px; z-index: 6; }
 .screen[data-mode="freespins"] .fs-counter { display: block; }
 .multi-counter__img,
 .fs-counter__img { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -272,16 +286,19 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
    line box's centre (deep font descent), so lift by that to centre the ink (+ a hair for the
    drop shadow under it) */
 .multi-counter__value { top: calc(51% - 0.11em); }
-.fs-counter__value { top: 60%; font-size: 64px; }
+.fs-counter__value { left: 76%; top: calc(47% - 0.11em); font-size: 76px; }
 .fs-counter__label {
   position: absolute;
-  left: 50%;
-  top: 30%;
+  left: 36%;
+  top: 47%;
   transform: translate(-50%, -50%);
-  font-size: 17px;
-  letter-spacing: 0.08em;
+  font-family: 'BOLTZZ Sans', sans-serif;
+  font-size: 19px;
+  line-height: 1.05;
+  text-align: center;
+  letter-spacing: 0.02em;
   color: #fff3c9;
-  text-shadow: 0 2px 0 #00380a;
+  text-shadow: 0 2px 0 #00380a, 0 0 6px rgba(0, 30, 6, 0.7);
   white-space: nowrap;
 }
 
@@ -604,7 +621,13 @@ img.is-missing { outline: 2px dashed rgba(255,255,255,0.35); background: rgba(0,
   .spin-win { left: 15px; top: 182px; height: 42px; font-size: 37px; line-height: 42px; }
 
   .multi-counter { left: 523px; top: 66px; }
-  .fs-counter { left: 405px; top: 776px; z-index: 11; }
+  .fs-counter { left: 437.5px; top: 814px; width: 264.4px; height: 159.2px; z-index: 11; }
+  .screen[data-mode="freespins"] .stage-bg { left: 0; top: -60px; width: 780px; height: 1613px; }
+  .bonus-lamp { left: -45px; top: 789px; width: 131.5px; height: 364.7px; z-index: 1; } /* under the reel frame, as on the mockup */
+  .bonus-tree { left: 300px; top: 740px; width: 295.8px; height: 428.4px; z-index: 1; }
+  .bonus-gift1 { left: 440px; top: 1070px; width: 126.5px; height: 124.6px; z-index: 10; }
+  .bonus-gift2 { left: 660px; top: 1030px; width: 235.4px; height: 75.4px; z-index: 10; }
+  .bonus-table { left: -40px; top: 1068px; width: 213.2px; height: 250.8px; z-index: 11; }
   .sign-buy-bonus { left: 389px; top: 814px; z-index: 11; }
   .last-wins { left: 464px; top: 957px; z-index: 11; }
 

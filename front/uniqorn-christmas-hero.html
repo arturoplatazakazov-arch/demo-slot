@@ -50,7 +50,7 @@
 <script src="js/spine-engine.js?v=10"></script>
 <script>
 (async () => {
-  const VER = '18';
+  const VER = '20';
   const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
   const res = await SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER });
   const inst = res.createInstance();

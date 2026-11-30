@@ -210,9 +210,15 @@
       ] },
       { title: 'Герой', sections: [
         { title: 'Санта', items: [
-          { label: 'Разбудить (как на выигрыше)', run: () => UXFX.hero('cheer') },
+          { label: 'Выигрыш: тост', run: () => UXFX.hero('cheer') },
+          { label: 'Разбудить (ожидание)', run: () => UXFX.hero('anticipation') },
           { label: 'Тычет на BUY BONUS', run: () => UXFX.heroPlay && UXFX.heroPlay('point') },
           { label: 'Засыпает', run: () => UXFX.heroPlay && UXFX.heroPlay('doze') },
+        ] },
+        { title: 'Бонусный герой (в фриспинах)', items: [
+          { label: 'Вин', run: () => UXFX.heroPlay('win') },
+          { label: 'Ожидание (луп)', run: () => UXFX.heroPlay('anticipation') },
+          { label: 'Айдл', run: () => UXFX.heroPlay('idle') },
         ] },
       ] },
     ],
