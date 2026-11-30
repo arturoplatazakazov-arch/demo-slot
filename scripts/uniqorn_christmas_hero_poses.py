@@ -335,7 +335,9 @@ def build():
     w_head = to_frame_mask(TOAST_HEAD, 10)
     w_arm = to_frame_mask(TOAST_ARM, 8)
     fig_a = comp[..., 3] / 255
-    body_a = fig_a * np.maximum(upper, m) * (1 - w_head)              # arm pixels stay in the body layer
+    # nothing of the redraw below the belt (2026-11-30): its boots sat on the chest bone over the base
+    # mesh's swaying boots and the two overlapped ("the feet break"); the legs are the base mesh only
+    body_a = fig_a * upper * (1 - w_head)                             # arm pixels stay in the body layer
     parts = (("toast_body", body_a * (1 - upper) + body_a * upper, "chest"),
              ("toast_head", fig_a * w_head, "head"),
              ("toast_arm", fig_a * w_arm * upper, "toast_arm_b"))
@@ -464,7 +466,7 @@ def build():
         # only the raised drawn arm moves (its own bone); the base mesh's resting arm stays put under it
         fr["b:toast_arm_b"] = {"rotate": -.8 * lift + .6 * math.sin(TAU * t / .26) * env}
         fr["b:arm_r"] = {"rotate": .6 * laugh * env}
-        feet(fr, t, 1.0 + 1.6 * env, period=.68)
+        feet(fr, t, 1.0, period=8.0)                        # the same slow sway as at rest
         return fr
 
     rig.clip("toast", 2.8, toast)
