@@ -1,12 +1,14 @@
 // Gangsta Casino — sound event catalogue (engine: js/sound-kit.js).
 //
-// Only the sound designer's pack (2026-11-27): one file per event in
+// Only the sound designer's pack (v2, 2026-12-01): one file per event in
 // sound/gangsta-casino/designer/<event>.mp3 (the three scatter landings are
 // WAV). Our generated variants were removed. An event the pack has no file
 // for stays listed in the ♪ panel as «нет звука».
 const GC_SOUND = 'sound/gangsta-casino/designer/';
 // Bump when the designer sends a new version: the files keep their names.
-const GC_DESIGNER_PACK = 1;
+const GC_DESIGNER_PACK = 2;
+// Events the designer sent a second take for: <event>-2.mp3.
+const GC_DESIGNER_ALT = new Set(['symWin_rare_purple', 'symWin_rare_yellow', 'symWin_rare_green', 'wildGrow']);
 const GC_DESIGNER_WAV = new Set(['scatterLand1', 'scatterLand2', 'scatterLand3']);
 const GC_DESIGNER = new Set(['base', 'bonus', 'click', 'spinPress', 'betChange', 'buyOpen', 'buyConfirm', 'popupOpen', 'popupClose',
   'spinStart', 'reelLoop', 'reelStop', 'finalReelStop', 'anticipation', 'anticipationWin', 'anticipationFail',
@@ -31,7 +33,10 @@ try {
 
 function gcVariants(key) {
   if (!GC_DESIGNER.has(key)) return [];
-  return [`${GC_SOUND}${key}.${GC_DESIGNER_WAV.has(key) ? 'wav' : 'mp3'}?d=${GC_DESIGNER_PACK}`];
+  const ext = GC_DESIGNER_WAV.has(key) ? 'wav' : 'mp3';
+  const list = [`${GC_SOUND}${key}.${ext}?d=${GC_DESIGNER_PACK}`];
+  if (GC_DESIGNER_ALT.has(key)) list.push(`${GC_SOUND}${key}-2.${ext}?d=${GC_DESIGNER_PACK}`);
+  return list;
 }
 
 // One win event per symbol (code -> paytable name, app/seed/gangsta_casino.py).
@@ -99,7 +104,7 @@ window.Sound = SoundKit.create({
   game: 'gangsta-casino',
   sfxVolume: 0.7,
   musicVolume: 0.35,
-  variantName: (path) => (path ? 'саунд-дизайнер' : null),
+  variantName: (path) => (!path ? null : /-2\.\w+(\?|$)/.test(path) ? 'дизайнер, вариант 2' : 'дизайнер, вариант 1'),
   libraryPrefix: GC_SOUND,
   events: GC_EVENTS,
 });
