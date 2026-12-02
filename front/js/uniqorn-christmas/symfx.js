@@ -12,16 +12,18 @@
 //       when the cell leaves the DOM or a win clip takes over. Returns true if it started.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  // code -> [clip, burst time in s (null = no burst)]
+  // code -> the burst moment inside its 'win' clip in s (null = no burst). The generator
+  // (scripts/uniqorn_christmas_symbol_anims.py) keeps one 'win' per symbol: regular symbols and
+  // the WILD 2.2 s with the burst at 1.3 s, SCATTER 1.7 s, multipliers 1.1 s, the rocket 2.8 s.
+  const BURST = 1.3;
   const PICK = {
-    lp_red: [5, 0.8], lp_yellow: [4, 0.84], lp_green: [3, 0.72], lp_blue: [2, 0.66],
-    hp_candy: [4, 2.15], hp_whiskey: [5, 2.6], hp_cookie: [4, 2.0],
-    wild: [4, 2.4], bomb: [5, 1.7], scatter: [5, null],
-    x2: [5, null], x3: [5, null], x5: [5, null], x7: [5, null], x9: [5, null],
+    lp_red: BURST, lp_yellow: BURST, lp_green: BURST, lp_blue: BURST,
+    hp_candy: BURST, hp_whiskey: BURST, hp_cookie: BURST, wild: BURST,
+    bomb: 1.7, scatter: null, x2: null, x3: null, x5: null, x7: null, x9: null,
   };
   const IDLE = new Set(['wild', 'scatter']);
   const ROOT = 'img/uniqorn-christmas/spine/sym';
-  const VER = '13';
+  const VER = '14';
   const screen = document.getElementById('screen');
   const dim = document.getElementById('screenDim');
   if (!screen) return;
@@ -98,16 +100,15 @@
 
   function symbol(cell, code, opts = {}) {
     const r = res[code];
-    const pick = PICK[code];
-    if (!r || !pick || !cell) return null;
-    const clip = `win_${pick[0]}`;
+    if (!r || !(code in PICK) || !cell) return null;
+    const clip = 'win';
     const anim = r.skeletonData.findAnimation(clip);
     if (!anim) return null;
     stopIdle(cell);
     const inst = place(r, cell);
     inst.play(clip, false);
     let ms = anim.duration * 1000;
-    let boomMs = pick[1] == null ? null : pick[1] * 1000;
+    let boomMs = PICK[code] == null ? null : PICK[code] * 1000;
     if (opts.fromBurst && boomMs != null) {
       const from = Math.max(0, boomMs - 80);
       const e = inst.animationState.getCurrent(0);
@@ -123,5 +124,19 @@
     };
   }
 
-  window.UXFX = Object.assign(window.UXFX || {}, { symbol, symbolIdle });
+  // the SCATTER's 'landing' right after it stops, then its 'idle' loop (mixed, same instance).
+  // Returns the landing length in ms, or null when there is no Spine (the tile just sits).
+  function symbolLanding(cell, code) {
+    const r = res[code];
+    const anim = r && r.skeletonData.findAnimation('landing');
+    if (!anim || !cell || !cell.isConnected) return null;
+    if (!idles.has(cell) && !symbolIdle(cell, code)) return null;
+    const inst = idles.get(cell);
+    inst.animationState.data.defaultMix = 0.15;
+    inst.animationState.setAnimation(0, 'landing', false);
+    inst.animationState.addAnimation(0, 'idle', true, 0);
+    return anim.duration * 1000;
+  }
+
+  window.UXFX = Object.assign(window.UXFX || {}, { symbol, symbolIdle, symbolLanding });
 })();

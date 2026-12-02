@@ -4,17 +4,17 @@
 
     python scripts/uniqorn_christmas_popups.py [plate ...]
 
-One skeleton per plate (img/uniqorn-christmas/popups/<plate>.png, the designer's plate with
-the amount wiped), authored in the plate's own pixel space (origin = its centre, y up), so the
+One skeleton per plate (img/uniqorn-christmas/popups/<plate>.png — since 2026-12-02 cut from the
+PSB by uniqorn_christmas_popup_plates.py, no amount on it), authored in the plate's own pixel space (origin = its centre, y up), so the
 game anchors it to the popup's DOM box with bounds = the plate. The amount stays DOM text over it.
 Output: front/img/uniqorn-christmas/spine/popups/<plate>/
 
-  start 0.9 s  the plate drops in from above, overshoots and settles; a white flash on impact,
+  start 1 s    the plate drops in from above, overshoots and settles; a white flash on impact,
                a starburst, rays and a warm glow open up behind it, snowflakes and sparks
                burst out of the plate, a light sweep runs over the gold
   idle  4 s    rays turning (one ray step per loop, so the wrap is invisible), the glow and the
                plate breathing, a light sweep over the gold, glints twinkling, snow falling
-  end   0.45 s a small push, then the plate shrinks away; every light fades out still moving
+  end   1 s    a small push, then the plate shrinks away; every light fades out still moving
 
 Richer the pricier the popup: buy < big < mega < epic (rays, second ray layer, glints, snow,
 burst, sweeps). Every loop period divides 4 s; falling flakes are hidden while they wrap.
@@ -35,6 +35,9 @@ ROOT = os.path.join(os.path.dirname(__file__), '..', 'front', 'img', 'uniqorn-ch
 POP = os.path.join(ROOT, 'popups')
 OUT = os.path.join(ROOT, 'spine', 'popups')
 START, IDLE, END = 0.9, 4.0, 0.45
+# the brief: start and end 1 s each — the motion is authored on the times above and played
+# stretched evenly onto these lengths (2026-12-02)
+START_OUT, END_OUT = 1.0, 1.0
 LAND = 0.42  # the moment the plate hits its place in `start`
 
 GOLD = (255, 205, 110)
@@ -42,17 +45,17 @@ WARM = (255, 236, 190)
 
 # text: the DOM amount's rect on the plate (slot.js POPUP_CONFIG) — no glints there
 PLATES = {
-    'buy': dict(text=[0.385, 0.495, 0.6, 0.66], tint=GOLD, rays=0.22, rays2=0, glow=0.30, glints=5,
+    'buy': dict(text=[0.3925, 0.4504, 0.6258, 0.589], tint=GOLD, rays=0.22, rays2=0, glow=0.30, glints=5,
                 snow=8, burst=10, sweeps=1, breathe=0.004),
-    'big': dict(text=[0.17, 0.575, 0.83, 0.755], tint=GOLD, rays=0.42, rays2=0, glow=0.40, glints=7,
+    'big': dict(text=[0.177, 0.617, 0.83, 0.856], tint=GOLD, rays=0.42, rays2=0, glow=0.40, glints=7,
                 snow=14, burst=16, sweeps=1, breathe=0.010),
-    'mega': dict(text=[0.21, 0.565, 0.79, 0.705], tint=(255, 170, 100), rays=0.50, rays2=0.22, glow=0.50,
+    'mega': dict(text=[0.175, 0.563, 0.801, 0.748], tint=(255, 170, 100), rays=0.50, rays2=0.22, glow=0.50,
                  glints=9, snow=18, burst=22, sweeps=1, breathe=0.012),
-    'epic': dict(text=[0.16, 0.54, 0.84, 0.71], tint=(235, 160, 255), rays=0.60, rays2=0.30, glow=0.60,
+    'epic': dict(text=[0.124, 0.58, 0.88, 0.776], tint=(235, 160, 255), rays=0.60, rays2=0.30, glow=0.60,
                  glints=12, snow=24, burst=30, sweeps=2, breathe=0.014),
-    'fs_win': dict(text=[0.39, 0.545, 0.575, 0.745], tint=GOLD, rays=0.48, rays2=0.20, glow=0.45, glints=8,
+    'fs_win': dict(text=[0.4033, 0.5579, 0.5913, 0.731], tint=GOLD, rays=0.48, rays2=0.20, glow=0.45, glints=8,
                    snow=16, burst=18, sweeps=1, breathe=0.010),
-    'fs_total': dict(text=[0.16, 0.585, 0.84, 0.765], tint=GOLD, rays=0.50, rays2=0.22, glow=0.48, glints=9,
+    'fs_total': dict(text=[0.132, 0.602, 0.846, 0.783], tint=GOLD, rays=0.50, rays2=0.22, glow=0.48, glints=9,
                      snow=18, burst=20, sweeps=1, breathe=0.010),
 }
 
@@ -78,7 +81,13 @@ def build(name):
     cfg = PLATES[name]
     plate = Image.open(os.path.join(POP, f'{name}.png')).convert('RGBA')
     W, H = plate.size
-    sk = ice.Fx(name, W, H, 0.8, {'start': START, 'idle': IDLE, 'end': END})
+    sk = ice.Fx(name, W, H, 0.8, {'start': START_OUT, 'idle': IDLE, 'end': END_OUT})
+    _anim = sk.anim
+
+    def stretched(which, target, prop, fn):
+        k = {'start': START / START_OUT, 'end': END / END_OUT}.get(which)
+        _anim(which, target, prop, fn if k is None else (lambda t: fn(t * k)))
+    sk.anim = stretched
     sk.out_dir = OUT
     tint = cfg['tint']
     rnd = random.Random(name)

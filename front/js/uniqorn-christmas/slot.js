@@ -37,21 +37,23 @@ function symbolSrc(code) {
 // is the portrait width on the 780 frame. `rays` puts the PSB's light rays
 // behind it.
 const POPUP_CONFIG = {
-  bigWin: { plate: 'big', w: 625, wMob: 700, text: [0.17, 0.575, 0.83, 0.755], rays: true },
-  megaWin: { plate: 'mega', w: 624, wMob: 700, text: [0.21, 0.565, 0.79, 0.705], rays: true },
-  epicWin: { plate: 'epic', w: 648, wMob: 720, text: [0.16, 0.54, 0.84, 0.71], rays: true },
-  bonusSpinsWin: { plate: 'fs_win', w: 574, wMob: 680, text: [0.39, 0.545, 0.575, 0.745], count: true, rays: true },
-  bonusSpinsTotalWin: { plate: 'fs_total', w: 577, wMob: 680, text: [0.16, 0.585, 0.84, 0.765], rays: true },
-  buyFreeSpins: { plate: 'buy', w: 504, wMob: 620, text: [0.385, 0.495, 0.6, 0.66], count: true, rays: true },
+  // plates from UNIQristmas.psb_5x6_Desk_v1 (2026-12-02, scripts/uniqorn_christmas_popup_plates.py): w = the
+  // PSB size; wMob keeps the amount as big on a phone as before; text = the type layer (x1.35 tall)
+  bigWin: { plate: 'big', w: 722, wMob: 709, text: [0.177, 0.617, 0.83, 0.856], rays: true },
+  megaWin: { plate: 'mega', w: 753, wMob: 649, text: [0.175, 0.563, 0.801, 0.748], rays: true },
+  epicWin: { plate: 'epic', w: 624, wMob: 648, text: [0.124, 0.58, 0.88, 0.776], rays: true },
+  bonusSpinsWin: { plate: 'fs_win', w: 644, wMob: 670, text: [0.4033, 0.5579, 0.5913, 0.731], count: true, rays: true },
+  bonusSpinsTotalWin: { plate: 'fs_total', w: 660, wMob: 648, text: [0.132, 0.602, 0.846, 0.783], rays: true },
+  buyFreeSpins: { plate: 'buy', w: 518, wMob: 571, text: [0.3925, 0.4504, 0.6258, 0.589], count: true, rays: true },
 };
 // The buy plate's price line and its two baked buttons (fractions of the plate).
-const BUY_PRICE_RECT = [0.22, 0.655, 0.76, 0.728];
-const BUY_NOTE_RECT = [0.15, 0.975, 0.85, 1.04];
-const BUY_CANCEL_RECT = [0.27, 0.73, 0.475, 0.962];
-const BUY_CONFIRM_RECT = [0.51, 0.73, 0.718, 0.962];
+const BUY_PRICE_RECT = [0.261, 0.69, 0.753, 0.765];
+const BUY_NOTE_RECT = [0.15, 1.01, 0.85, 1.07];
+const BUY_CANCEL_RECT = [0.2555, 0.8081, 0.4542, 0.9991];
+const BUY_CONFIRM_RECT = [0.5468, 0.8062, 0.7473, 0.9991];
 
 function popupPlateSrc(plate) {
-  return `${ASSET_ROOT}/popups/${plate}.png`;
+  return `${ASSET_ROOT}/popups/${plate}.png?v=2`;   // v2 = the PSB plates of 2026-12-02
 }
 
 // Matches the backend's grid shape (SpinResponse.grid), row-major grid[row][col].
@@ -338,7 +340,7 @@ async function spinStartTransition(newGrid) {
               // two scatters down: the hero leans in for the third
               scattersLanded += 1;
               if (scattersLanded === 2) setHeroMood('anticipation');
-              playWinPulse(info).then(resolve);
+              playScatterLanding(info).then(resolve);
             }, delay + CASCADE_DROP_MS);
           }),
         );
@@ -353,8 +355,17 @@ async function spinStartTransition(newGrid) {
 
 function revealScatterLandings() {
   for (const info of cellInfos) {
-    if (info && info.symbol === 'scatter') playWinPulse(info);
+    if (info && info.symbol === 'scatter') playScatterLanding(info);
   }
+}
+
+// The SCATTER's Spine 'landing' right after it stops (then its idle loop) — Spine only, no CSS;
+// without Spine the tile just sits there for the same beat.
+function playScatterLanding(info) {
+  const h = window.UXFX && window.UXFX.symbolLanding;
+  let ms = null;
+  try { ms = h ? h(info.cell, info.symbol) : null; } catch (err) { console.warn('fx landing', err); }
+  return wait(ms == null ? WIN_PULSE_MS : ms);
 }
 
 // Free spins trigger/retrigger celebration: pulses every scatter on the board —
