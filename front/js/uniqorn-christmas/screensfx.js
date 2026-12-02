@@ -13,7 +13,7 @@
 (function () {
   if (!window.SpineEngine || !window.spine) return;
   const ROOT = 'img/uniqorn-christmas/screens';
-  const VER = '2';
+  const VER = '4';
   const BOX = {
     desk: { x: -966, y: -470, width: 1932, height: 940 },
     mob: { x: -390, y: -708, width: 780, height: 1416 },

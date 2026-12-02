@@ -8,7 +8,7 @@
 // the halo / rays) inside the CSS-scaled #stage, sized from the picture's layout box.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '3';
+  const VER = '4';
   const ROOT = 'img/uniqorn-christmas/spine/fx';
   const isMobile = () => window.matchMedia('(orientation: portrait)').matches;
 
