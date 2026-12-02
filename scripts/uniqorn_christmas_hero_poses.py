@@ -40,6 +40,8 @@ sa = _mod("symanim", "uniqorn_christmas_symbol_anims.py")
 ha = _mod("ha", "uniqorn_christmas_hero_art.py")
 SRC = ROOT / "front/img/uniqorn-christmas/src/hero"
 POSES = SRC / "poses"
+SNOUT_OUT = ROOT / "front/img/uniqorn-christmas/src/snout/out"
+SNOUT_OUT2 = ROOT / "front/img/uniqorn-christmas/src/snout/out2"   # emotions redrawn FROM out/base_rest.png
 OUT = ROOT / "front/img/uniqorn-christmas/spine/hero"
 FW, FH = 1312, 1172
 W, H = 1271, 1230
@@ -72,7 +74,19 @@ TOAST_SHOULDER = (250, 640)
 TOAST_HEAD = [(338, 0), (795, 0), (805, 380), (765, 428), (700, 450), (470, 455), (425, 430), (385, 404), (338, 330)]
 JOINTS = {"root": (640, 1000), "chest": (640, 815), "head": (600, 440), "arm_l": (300, 455),
           "arm_r": (840, 475), "foot_l": (440, 915), "foot_r": (975, 925)}
-FACE_BOX = (415, 160, 790, 455)       # x0, y0, x1, y1 (santa_src px)
+FACE_BOX = (415, 160, 845, 455)       # x0, y0, x1, y1 (santa_src px); right edge 790 -> 845 (2026-12-02): the soft
+                                      # edge must clear the horse snout tip, or the old nostril shows through
+# the areas the emotions may change (santa px, on the new start pose): brows + eyes, and the mouth;
+# the snout between them is never taken from an emotion
+EYES_POLY = [(505, 212), (620, 200), (725, 222), (732, 292), (705, 316), (640, 318), (600, 330),
+             (520, 322), (500, 272)]
+MOUTH_POLY = [(512, 345), (548, 362), (566, 398), (640, 402), (700, 400), (768, 392), (780, 420),
+              (758, 455), (650, 465), (565, 452), (530, 420), (505, 380)]   # + the smirk's crease up the cheek
+# the snout pad of the start pose (santa px): every face patch leaves it to the start pose, so the
+# nose never changes between the emotions (the redraws' snouts differ by a few px — a double rim)
+SNOUT_POLY = [(598, 330), (640, 313), (700, 316), (748, 326), (790, 340), (812, 365), (806, 392),
+              (770, 399), (700, 397), (630, 399), (598, 382)]
+TIP_ZONE = (715, 280, 845, 470)       # the pocket by the snout tip (paper_mask only looks here)
 EYES_Y = 340                          # the blink keeps only what is above this line
 
 
@@ -119,7 +133,25 @@ def cut_white(rgb, orig_a=None):
     # and the fur cuff, a pocket by the mane
     nw = (rgb.min(-1) >= 238) & (al > .5)
     n, lab, st, _ = cv2.connectedComponentsWithStats(nw.astype(np.uint8))
-    holes = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 30])
+    # ...but a gloss highlight on skin (the horse snout's bridge, 2026-12-02) is not paper: a blob
+    # whose rim is skin stays
+    def on_skin(i):
+        x, y, w, h = st[i, :4]
+        sl = (slice(max(0, y - 6), y + h + 6), slice(max(0, x - 6), x + w + 6))
+        blob = lab[sl] == i
+        rim = (cv2.dilate(blob.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~blob
+        px = rgb[sl][rim]
+        return len(px) and np.median(px[:, 0] - px[:, 2]) > 40 and np.median(px[:, 0]) > 170
+    def see_through(i):
+        # with the designer's art at hand, paper is only where that art is transparent (the new,
+        # whiter fur of the 2026-12-02 start pose has near-white highlights — not holes)
+        if orig_a is None:
+            return True
+        x, y, w, h = st[i, :4]
+        blob = lab[y:y + h, x:x + w] == i
+        return float(orig_a[y:y + h, x:x + w][blob].mean()) < 128
+    holes = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= 30 and see_through(i)
+                          and not (st[i, cv2.CC_STAT_AREA] < 400 and on_skin(i))])   # a gloss is small
     al = np.where(cv2.dilate(holes.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0, 0, al)
     # the redraw's white margin along the frame edges (too thin for the opened flood): the strip
     # on the right boot's sole
@@ -146,17 +178,59 @@ def cut_white(rgb, orig_a=None):
     return np.dstack([rgb2, al * 255])
 
 
-def face_patch(face_rgb, base_rgb, base_a, keep_above=None):
+def paper_mask(rgb, weight):
+    """the redraw's own paper where it would show inside the old outline (the pocket between the
+    shorter far nostril, the mane and the fur, 2026-12-02): pure white, no tint, and NOT ringed by
+    skin (that is the snout's gloss) -> 0..1 to take off the alpha"""
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    zone = np.zeros(mn.shape, bool)
+    x0, y0, x1, y1 = TIP_ZONE
+    zone[y0:y1, x0:x1] = True
+    cand = ((mn > 232) & (mx - mn < 16) & (weight > .3) & zone).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cand)
+    out = np.zeros(cand.shape, np.uint8)
+    for i in range(1, n):
+        if st[i, cv2.CC_STAT_AREA] < 20:
+            continue
+        x, y, w, h = st[i, :4]
+        sl = (slice(max(0, y - 6), y + h + 6), slice(max(0, x - 6), x + w + 6))
+        blob = lab[sl] == i
+        rim = (cv2.dilate(blob.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~blob
+        px = rgb[sl][rim]
+        skin = (px[:, 0] - px[:, 2] > 40) & (px[:, 0] > 170) & (px[:, 1] > 110)
+        if skin.mean() > .8:
+            continue                      # a gloss highlight
+        out[sl][blob] = 1
+    out = cv2.dilate(out, np.ones((5, 5), np.uint8)).astype(np.float32)
+    return cv2.GaussianBlur(out, (0, 0), 1.2)
+
+
+def face_patch(face_rgb, base_rgb, base_a, keep_above=None, own_a=None, region=None):
+    """own_a: the redraw's own silhouette — lets the patch reach past the old outline (the horse
+    snout sticks out further than the old nose, 2026-12-02)"""
+    if own_a is not None:
+        # only a little past the old outline (the snout tip), never far out (paper specks)
+        near = cv2.dilate((base_a > 128).astype(np.uint8), np.ones((41, 41), np.uint8)).astype(np.float32)
+        base_a = np.maximum(base_a, own_a * near)
     fx0, fy0, fx1, fy1 = FACE_BOX
     box = np.zeros((H, W), bool)
     box[fy0:fy1, fx0:fx1] = True
+    # soft box edges (2026-12-02): the full redraws differ from the drawing almost everywhere in the
+    # box, so a hard box left straight seams through the mane, the fur and the hat
     ch = ha.changed(np.dstack([face_rgb, base_a[..., None]]), np.dstack([base_rgb, base_a[..., None]]), 26) & box
     ch = ha.components(ch, 200)
     ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8)) > 0
-    m = ha.feather(ch, 12, 6.0) * box * (base_a / 255)
+    soft_box = cv2.GaussianBlur(cv2.erode(box.astype(np.uint8), np.ones((41, 41), np.uint8)).astype(np.float32), (0, 0), 14)
+    m = ha.feather(ch, 12, 6.0) * soft_box * (base_a / 255)
     if keep_above is not None:
         yy = np.arange(H)[:, None]
         m *= np.clip((keep_above + 10 - yy) / 20, 0, 1)
+    m = m * (1 - paper_mask(face_rgb, m))
+    if region is not None:
+        rg = np.zeros((H, W), np.float32)
+        for poly in region:
+            cv2.fillPoly(rg, [np.int32(poly)], 1)
+        m = m * cv2.GaussianBlur(rg, (0, 0), 5)
     ring = (m > .05) & (m < .5)
     out = np.dstack([face_rgb, m * 255])
     return ha.tone_match(out, np.dstack([base_rgb, base_a[..., None]]), ring & ~ha.changed(
@@ -184,23 +258,28 @@ def frame(a):
 def build():
     orig = rgba(SRC / "santa_src.png")
     ref = on_white(orig)
-    base_rgb, _ = register(POSES / "base_rest.png", ref)
-    base = cut_white(base_rgb, orig[..., 3])
+    # the start pose (2026-12-02): the WHOLE ChatGPT redraw with the horse snout (src/snout/out/
+    # base_rest.png) — no patching of the new snout onto the old drawing any more (the nose broke at
+    # every seam). The emotions were redrawn FROM it changing only the eyes and the mouth (src/snout/
+    # out2/), and only those two areas are taken from them, so the nose is always this one.
+    base_rgb, _ = register(SNOUT_OUT / "base_rest.png", ref)
     hb = np.zeros((H, W), bool)
     fx0, fy0, fx1, fy1 = FACE_BOX
     hb[fy0 - 80:fy1, fx0 - 120:fx1 + 30] = True
+
+    def head_fit(g):
+        # a redraw already in santa_src px: a local fit on the head
+        wl = ha.ecc(base_rgb, g, mask=hb, scale=1.0)
+        return ha.warp_to(g, wl, (W, H))
+
+    base = cut_white(base_rgb, orig[..., 3])
+    base[..., 3] *= 1 - paper_mask(base_rgb, np.ones((H, W), np.float32))
     faces = {}
     for k in ("drowsy", "asleep"):
-        g = np.array(Image.open(POSES / f"face_{k}.png").convert("RGB")).astype(np.float32)
-        g = cv2.resize(g, (W, H), interpolation=cv2.INTER_AREA)
-        # first the same global warp as the base, then a local fit on the head
-        _, wg = register(POSES / "base_rest.png", ref)
-        g = ha.warp_to(g, wg, (W, H))
-        wl = ha.ecc(base_rgb, g, mask=hb, scale=1.0)
-        g = ha.warp_to(g, wl, (W, H))
-        faces[k] = g
-    pf = {k: face_patch(v, base_rgb, base[..., 3]) for k, v in faces.items()}
-    pf["blink"] = face_patch(faces["asleep"], base_rgb, base[..., 3], keep_above=EYES_Y)
+        g, _ = register(SNOUT_OUT2 / f"base_{k}.png", ref)
+        faces[k] = head_fit(g)
+    pf = {k: face_patch(v, base_rgb, base[..., 3], region=(EYES_POLY, MOUTH_POLY)) for k, v in faces.items()}
+    pf["blink"] = face_patch(faces["asleep"], base_rgb, base[..., 3], region=(EYES_POLY,))
     mid_rgb, _ = register(POSES / "arm_mid.png", ref)
     mid = cut_white(mid_rgb, orig[..., 3])
     lift_rgb, _ = register(POSES / "arm_lift.png", ref)
@@ -280,21 +359,28 @@ def build():
     # the (static) armchair, so painting it also covers the resting arm it replaces
     chair = rgba(SRC / "parts/chair.png")
     comp_base = over(chair, frame(base))
+    hz = np.zeros((H, W), np.float32)
+    hz[100:470, 415:870] = 255                      # the head (santa px)
+    head_f = frame(np.dstack([np.zeros((H, W, 3), np.float32), hz]))[..., 3] > 128
     for nm, img in (("pose_lift", lift), ("pose_mid", mid), ("pose_point", orig)):
         comp = over(chair, frame(img))
         d = ha.changed(comp, comp_base, 28, 2.0)
         yy, xx = np.mgrid[0:FH, 0:FW]
         d &= (xx > 760) & (yy < 940) & (yy > 250)
+        d &= ~head_f                                # only the arm: never the old drawings' nose (2026-12-02)
         d = ha.components(cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)) > 0, 3000)
         d = ha.fill_holes(d)
         m = ha.feather(d, 10, 5.0)
         ov = comp.copy()
         ov[..., 3] = comp[..., 3] * m
         rig.part(nm, ov, "root_b", visible=False)
-    rig.part("face_wink", rgba(SRC / "parts/face_wink.png"), "root_b", visible=False)
+    # the wink: redrawn from the start pose like the others (src/snout/out2/base_wink.png)
+    wk, _ = register(SNOUT_OUT2 / "base_wink.png", ref)
+    wk = head_fit(wk)
+    rig.part("face_wink", frame(face_patch(wk, base_rgb, base[..., 3], region=(EYES_POLY, MOUTH_POLY))), "root_b", visible=False)
     # ---- the toast (win): a whole ChatGPT redraw of the start pose — awake, grinning, the glass up
     # (poses/gen_toast.png, 2026-11-30); only the area that differs from the start pose is kept
-    toast_rgb, _ = register(POSES / "gen_toast.png", ref)
+    toast_rgb, _ = register(SNOUT_OUT / "base_toast.png", ref)     # (with the horse snout, 2026-12-02)
     toast = cut_white(toast_rgb, orig[..., 3])
     # the raised cuff meets the white background in the redraw: the cut leaves ragged bits along it
     # ("broken textures under the arm") — open the silhouette there and re-feather its edge

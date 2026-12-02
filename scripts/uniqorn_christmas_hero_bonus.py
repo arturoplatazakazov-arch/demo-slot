@@ -42,6 +42,8 @@ def _mod(name, file):
 sa = _mod("symanim", "uniqorn_christmas_symbol_anims.py")
 ha = _mod("ha", "uniqorn_christmas_hero_art.py")
 FACES = ROOT / "front/img/uniqorn-christmas/src/hero_bonus/faces"
+BLINK_Y = 326                     # hero-bonus.png px: the blink patch ends here (above the snout)
+SNOUT_OUT = ROOT / "front/img/uniqorn-christmas/src/snout/out"
 # the faces were redrawn by ChatGPT from the hero on a white 1179 square (hero-bonus.png pasted at
 # (0, 28)); only the area of the face that changed is kept, in hero-bonus.png px
 FACE_BOX = (395, 165, 760, 545)   # (soft edges; the left side clears the ear)
@@ -151,6 +153,65 @@ def star_img(size=96):
     return rgba_im(im)
 
 
+
+def _square(hero_png):
+    hero_a = np.array(hero_png).astype(np.float32)
+    sq = np.full((1179, 1179, 3), 255, np.float32)
+    al_ = hero_a[..., 3:4] / 255
+    sq[28:28 + hero_a.shape[0], :hero_a.shape[1]] = hero_a[..., :3] * al_ + 255 * (1 - al_)
+    return hero_a, sq
+
+
+def face_patch(hero_png, path, keep_above=None):
+    """RGBA patch (hero-bonus.png coords) of the face of a ChatGPT redraw `path` (the hero on the
+    1179 white square, at (0, 28)): ECC on the figure, then on the head; only what differs from the
+    drawing, in a soft FACE_BOX, tone-matched, kept inside the designer's outline."""
+    hero_a, sq = _square(hero_png)
+    fx0, fy0, fx1, fy1 = FACE_BOX
+    box = np.zeros((1179, 1179), bool)
+    box[fy0 + 28:fy1 + 28, fx0:fx1] = True
+    g = np.array(Image.open(path).convert("RGB")).astype(np.float32)
+    g = cv2.resize(g, (1179, 1179), interpolation=cv2.INTER_AREA)
+    w = ha.ecc(sq, g, scale=.5)                                # whole-figure fit
+    g = ha.warp_to(g, w, (1179, 1179))
+    hm = cv2.dilate(box.astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
+    w2 = ha.ecc(sq, g, mask=hm, scale=1.0)                     # then the head
+    g = ha.warp_to(g, w2, (1179, 1179))
+    ch = ha.changed(g, sq, 24, 2.0) & box
+    ch = ha.components(ch, 150)
+    ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((35, 35), np.uint8)) > 0
+    ch = ha.fill_holes(ch)
+    # a soft frame (not the hard box), so the patch never ends on a straight seam
+    soft_box = cv2.GaussianBlur(cv2.erode(box.astype(np.uint8), np.ones((31, 31), np.uint8)).astype(np.float32), (0, 0), 14)
+    m = ha.feather(ch, 10, 6.0) * soft_box
+    ring = (m > .05) & (m < .5)
+    patch = np.dstack([g, m * 255])
+    patch = ha.tone_match(patch, np.dstack([sq, np.full(sq.shape[:2], 255.0)]), ring & ~ha.changed(g, sq, 12, 2.0))
+    patch = patch[28:28 + hero_a.shape[0], :hero_a.shape[1]]
+    # stop a few px INSIDE the hero's own outline (2026-12-02, client: a white rim round the mane):
+    # the redraw's edge pixels are blended with its white paper, so the outline itself always comes
+    # from the designer's clean art
+    inner = cv2.erode((hero_a[..., 3] > 200).astype(np.uint8), np.ones((11, 11), np.uint8)).astype(np.float32)
+    inner = cv2.GaussianBlur(inner, (0, 0), 2.0)
+    patch[..., 3] *= inner
+    if keep_above is not None:
+        # only the eyes (2026-12-02: the blink's own snout came out a little shorter — the nose
+        # jumped on every blink); fades out over 10 px above the snout's bridge
+        yy = np.arange(patch.shape[0])[:, None]
+        patch[..., 3] *= np.clip((keep_above - yy) / 10, 0, 1)
+    return Image.fromarray(np.clip(patch, 0, 255).astype(np.uint8), "RGBA"), int(ch.sum())
+
+
+def bake_face(hero_png, path):
+    pim, area = face_patch(hero_png, path)
+    print("baked face", path.name, "area", area)
+    h = np.array(hero_png).astype(np.float32)
+    p = np.array(pim).astype(np.float32)
+    a = p[..., 3:4] / 255
+    h[..., :3] = h[..., :3] * (1 - a) + p[..., :3] * a
+    return Image.fromarray(np.clip(h, 0, 255).astype(np.uint8), "RGBA")
+
+
 def build(src_dir):
     from psd_tools import PSDImage
     import io
@@ -163,6 +224,11 @@ def build(src_dir):
     nested = PSDImage.open(io.BytesIO(layers["Layer 110"].smart_object.data))
     nl = {l.name: l for l in nested.descendants()}
     hero_png = Image.open(src_dir / "hero-bonus.png").convert("RGBA")
+    # the horse-like snout (2026-12-02, client: "the nostril comes out of the cheek"; the partner's
+    # ref): ChatGPT redrew all three faces with it (src/snout/out/bonus_{base,blink,grin}.png). The
+    # neutral one is baked into the drawing here, so the mesh carries the new snout; the blink and
+    # the grin are patches over it, as before.
+    hero_png = bake_face(hero_png, SNOUT_OUT / "bonus_base.png")
 
     # static back: floor shadows (box layers 108/109), chair shadow, chair
     back = np.zeros((FH, FW, 4), np.float32)
@@ -242,51 +308,16 @@ def build(src_dir):
     rig.setup_att["unicorn"] = "unicorn"
     print("hero mesh: verts", len(verts), "tris", len(tris) // 3)
 
-    # ---- faces (2026-11-30): blink, wide grin, "yu" pout, "hoo" O — replacement face patches on the
-    # head bone, so they ride the head's nods
-    hero_a = np.array(hero_png).astype(np.float32)
-    sq = np.full((1179, 1179, 3), 255, np.float32)
-    al_ = hero_a[..., 3:4] / 255
-    sq[28:28 + hero_a.shape[0], :hero_a.shape[1]] = hero_a[..., :3] * al_ + 255 * (1 - al_)
-    fx0, fy0, fx1, fy1 = FACE_BOX
-    box = np.zeros((1179, 1179), bool)
-    box[fy0 + 28:fy1 + 28, fx0:fx1] = True
-    # yu / hoo were the first win (client 2026-12-02: "creepy") — the win is now HO-HO-HO (ho = open
-    # belly laugh, eyes shut; ho2 = the laugh between two HOs)
+    # ---- faces (2026-11-30): blink, wide grin — replacement face patches on the head bone, so they
+    # ride the head's nods (yu / hoo / ho / ho2 dropped 2026-12-02; since then both are the redraws
+    # with the horse snout)
     for k in ("blink", "grin"):
-        g = np.array(Image.open(FACES / f"gen_{k}.png").convert("RGB")).astype(np.float32)
-        g = cv2.resize(g, (1179, 1179), interpolation=cv2.INTER_AREA)
-        w = ha.ecc(sq, g, scale=.5)                                # whole-figure fit
-        g = ha.warp_to(g, w, (1179, 1179))
-        hm = cv2.dilate(box.astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
-        w2 = ha.ecc(sq, g, mask=hm, scale=1.0)                     # then the head
-        g = ha.warp_to(g, w2, (1179, 1179))
-        ch = ha.changed(g, sq, 24, 2.0) & box
-        ch = ha.components(ch, 150)
-        ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((35, 35), np.uint8)) > 0
-        ch = ha.fill_holes(ch)
-        # a soft frame (not the hard box), so the patch never ends on a straight seam
-        soft_box = cv2.GaussianBlur(cv2.erode(box.astype(np.uint8), np.ones((31, 31), np.uint8)).astype(np.float32), (0, 0), 14)
-        m = ha.feather(ch, 10, 6.0) * soft_box
-        ring = (m > .05) & (m < .5)
-        patch = np.dstack([g, m * 255])
-        patch = ha.tone_match(patch, np.dstack([sq, np.full(sq.shape[:2], 255.0)]), ring & ~ha.changed(g, sq, 12, 2.0))
-        patch = patch[28:28 + hero_a.shape[0], :hero_a.shape[1]]
-        # never paint the redraw's white background: keep the hero's own silhouette, plus whatever the
-        # new face draws that isn't near-white paper (a jaw dropped below the old chin)
-        gg = g[28:28 + hero_a.shape[0], :hero_a.shape[1]]
-        # ...and stop a few px INSIDE the hero's own outline (2026-12-02, client: a white rim round
-        # the mane): the redraw's edge pixels are blended with its white paper, so the outline itself
-        # always comes from the designer's clean art
-        inner = cv2.erode((hero_a[..., 3] > 200).astype(np.uint8), np.ones((11, 11), np.uint8)).astype(np.float32)
-        inner = cv2.GaussianBlur(inner, (0, 0), 2.0)
-        patch[..., 3] *= inner
-        pim = Image.fromarray(np.clip(patch, 0, 255).astype(np.uint8), "RGBA")
+        pim, area = face_patch(hero_png, SNOUT_OUT / f"bonus_{k}.png", keep_above=BLINK_Y if k == "blink" else None)
         pim.save(KEEP / f"face_{k}.png")
         pf = np.zeros((FH, FW, 4), np.float32)
         place(pf, pim, HO[0], HO[1], HK)
         rig.part(f"face_{k}", pf, "head", visible=False)
-        print("face", k, "area", int(ch.sum()))
+        print("face", k, "area", area)
 
     # ---- effects (all transparent in the setup pose)
     rig.regions["ember"] = glow_img(96, (255, 120, 40), core=.25)
@@ -353,8 +384,8 @@ def build(src_dir):
         blink(fr, t, 1.2)
         blink(fr, t, 4.1)
         blink(fr, t, 4.45, .14)
-        # now and then the smirk widens into a grin, as if at a thought
-        show(fr, "face_grin", .9 * clamp((t - 2.3) / .25) * clamp((3.3 - t) / .3))
+        # (the wide grin that now and then crossed the idle was dropped 2026-12-02 — the client
+        # didn't like it; the grin is the win's face only)
         return fr
 
     W_D = 3.0
