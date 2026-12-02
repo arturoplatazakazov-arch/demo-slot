@@ -160,6 +160,16 @@
   }
 
   const amount = () => Number(DevTools.value('amount')) || 123450;
+  // a hero clip, on the screen where that hero lives (the base / bonus room switches with no
+  // transition — a dev view only); herofx swaps the skeleton on the mode change
+  async function heroClip(mode, clip) {
+    if (document.getElementById('screen').dataset.mode !== mode) {
+      applyModeScreen(mode);
+      if (mode === 'freespins') updateFreeSpinsCounter(gameState.freeSpinsRemaining || 7);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    if (!UXFX.heroPlay(clip)) throw new Error(`нет клипа ${clip} (скелет ещё грузится?)`);
+  }
   const img = (code) => `img/uniqorn-christmas/symbols/${code}.png`;
   const symbolRows = REG.map((code) => ({ key: code, label: NAMES[code], img: img(code) }));
 
@@ -209,16 +219,19 @@
         ] },
       ] },
       { title: 'Герой', sections: [
-        { title: 'Санта', items: [
-          { label: 'Выигрыш: тост', run: () => UXFX.hero('cheer') },
-          { label: 'Разбудить (ожидание)', run: () => UXFX.hero('anticipation') },
-          { label: 'Тычет на BUY BONUS', run: () => UXFX.heroPlay && UXFX.heroPlay('point') },
-          { label: 'Засыпает', run: () => UXFX.heroPlay && UXFX.heroPlay('doze') },
+        { title: 'Базовый герой (переключает в базу)', items: [
+          ...[['asleep', 'Спит (луп)'], ['wake', 'Просыпается'], ['drowsy', 'Сонный (луп)'], ['toast', 'Вин: тост'],
+            ['point', 'Тычет на BUY BONUS'], ['doze', 'Засыпает']].map(([clip, label]) => ({ label, run: () => heroClip('base', clip) })),
         ] },
-        { title: 'Бонусный герой (в фриспинах)', items: [
-          { label: 'Вин', run: () => UXFX.heroPlay('win') },
-          { label: 'Ожидание (луп)', run: () => UXFX.heroPlay('anticipation') },
-          { label: 'Айдл', run: () => UXFX.heroPlay('idle') },
+        { title: 'Бонусный герой (переключает в бонус)', items: [
+          ...[['idle', 'Айдл (луп): моргает, ухмыляется'], ['win', 'Вин: ХО-ХО-ХО'], ['anticipation', 'Ожидание (луп)']]
+            .map(([clip, label]) => ({ label, run: () => heroClip('freespins', clip) })),
+        ] },
+        { title: 'Скорость анимаций героя', items: [
+          { label: '1×', run: () => UXFX.heroSpeed(1) },
+          { label: '0.5×', run: () => UXFX.heroSpeed(0.5) },
+          { label: '0.25×', run: () => UXFX.heroSpeed(0.25) },
+          { label: 'Пауза', run: () => UXFX.heroSpeed(0) },
         ] },
       ] },
     ],

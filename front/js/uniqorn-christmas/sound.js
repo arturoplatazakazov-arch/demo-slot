@@ -45,7 +45,7 @@
 
       heroWake: { group: 'Герой', label: 'Герой просыпается (храп обрывается)', src: [sfx('heroWake')] },
       heroPoint: { group: 'Герой', label: 'Герой тычет на BUY BONUS', src: [sfx('heroPoint')] },
-      heroWoohoo: { group: 'Герой', label: 'Бонусный герой кричит «ю-хууу» (вин)' },
+      heroWoohoo: { group: 'Герой', label: 'Бонусный герой: «ХО-ХО-ХО» (вин)' },
 
       click: { group: 'Интерфейс', label: 'Клик', src: [sfx('click'), `${COMMON}Click_UI.mp3`] },
       popupOpen: { group: 'Интерфейс', label: 'Попап открылся', src: [sfx('popupOpen'), `${COMMON}Popup-open.mp3`] },

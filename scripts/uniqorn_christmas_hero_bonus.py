@@ -251,7 +251,9 @@ def build(src_dir):
     fx0, fy0, fx1, fy1 = FACE_BOX
     box = np.zeros((1179, 1179), bool)
     box[fy0 + 28:fy1 + 28, fx0:fx1] = True
-    for k in ("blink", "grin", "yu", "hoo"):
+    # yu / hoo were the first win (client 2026-12-02: "creepy") — the win is now HO-HO-HO (ho = open
+    # belly laugh, eyes shut; ho2 = the laugh between two HOs)
+    for k in ("blink", "grin", "ho", "ho2"):
         g = np.array(Image.open(FACES / f"gen_{k}.png").convert("RGB")).astype(np.float32)
         g = cv2.resize(g, (1179, 1179), interpolation=cv2.INTER_AREA)
         w = ha.ecc(sq, g, scale=.5)                                # whole-figure fit
@@ -273,8 +275,12 @@ def build(src_dir):
         # never paint the redraw's white background: keep the hero's own silhouette, plus whatever the
         # new face draws that isn't near-white paper (a jaw dropped below the old chin)
         gg = g[28:28 + hero_a.shape[0], :hero_a.shape[1]]
-        ink = cv2.GaussianBlur((gg.min(-1) < 232).astype(np.float32), (0, 0), 1.2)
-        patch[..., 3] *= np.maximum(hero_a[..., 3] / 255, ink)
+        # ...and stop a few px INSIDE the hero's own outline (2026-12-02, client: a white rim round
+        # the mane): the redraw's edge pixels are blended with its white paper, so the outline itself
+        # always comes from the designer's clean art
+        inner = cv2.erode((hero_a[..., 3] > 200).astype(np.uint8), np.ones((11, 11), np.uint8)).astype(np.float32)
+        inner = cv2.GaussianBlur(inner, (0, 0), 2.0)
+        patch[..., 3] *= inner
         pim = Image.fromarray(np.clip(patch, 0, 255).astype(np.uint8), "RGBA")
         pim.save(KEEP / f"face_{k}.png")
         pf = np.zeros((FH, FW, 4), np.float32)
@@ -375,18 +381,24 @@ def build(src_dir):
             k = math.sin(math.pi * clamp((t - .25 - ph) / .55)) ** 2 + .8 * math.sin(math.pi * clamp((t - 1.1 - ph) / .55)) ** 2
             show(fr, f"st{i}", k * lift)
             fr[f"b:st{i}"] = {"scale": (.4 + 1.0 * k, .4 + 1.0 * k), "rotate": 90 * t}
-        # the face: grin, a quick "yu", a long "hoo-oo" with the head thrown back, grin, neutral
-        def seg_(a, b, f=.06):
+        # the face: the famous HO-HO-HO — three belly laughs (open "HO", eyes shut), the half-open
+        # laugh between them, each HO with a nod and a heave of the chest; then a content grin
+        def seg_(a, b, f=.05):
             return clamp((t - a) / f) * clamp((b - t) / f)
-        yu, hoo = seg_(.42, .72), seg_(.72, 1.75, .07)
-        grin = max(seg_(.05, .45), seg_(1.72, W_D - .25, .12))
+        HOS = (.12, .62, 1.12)                              # each HO starts here, holds .32 s
+        ho = max(seg_(a, a + .32) for a in HOS)
+        ho2 = seg_(.12, 1.5, .04) * (1 - ho)                # between the HOs
+        grin = seg_(1.5, W_D - .25, .12)
+        show(fr, "face_ho", ho)
+        show(fr, "face_ho2", ho2)
         show(fr, "face_grin", grin)
-        show(fr, "face_yu", yu)
-        show(fr, "face_hoo", hoo)
+        beat = sum(math.exp(-((t - a - .08) / .09) ** 2) for a in HOS)
         hb = fr["b:head"]
-        hb["rotate"] = hb.get("rotate", 0) + 2.6 * ease(clamp((t - .72) / .25)) * clamp((1.75 - t) / .25)
+        hb["rotate"] = hb.get("rotate", 0) + 1.8 * beat
         tx, ty = hb.get("translate", (0, 0))
-        hb["translate"] = (tx - 3 * hoo, ty + 5 * hoo)
+        hb["translate"] = (tx, ty - 3.5 * beat)
+        sx, sy = fr["b:chest"]["scale"]
+        fr["b:chest"]["scale"] = (sx + .004 * beat, sy + .016 * beat)
         return fr
 
     def anticipation(t):

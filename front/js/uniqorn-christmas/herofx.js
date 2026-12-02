@@ -8,7 +8,7 @@
 (function () {
   if (!window.SpineEngine || !window.spine) return;
   const VER = '24';
-  const VER_BONUS = '4';
+  const VER_BONUS = '5';
   const AWAKE_MS = 14000;
   const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
@@ -161,18 +161,27 @@
     .catch((e) => console.warn('[uxfx] hero', e));
 
   // DEV pult: play one clip, then back to the loop it belongs to
+  // DEV pult: play one clip of the hero on screen (loops stay on; one-shots go back to the loop
+  // they belong to), and a speed knob for looking at them slowly
+  const LOOPS = new Set(['asleep', 'drowsy', 'idle', 'anticipation']);
+  const NEXT = { wake: 'drowsy', point: 'drowsy', toast: 'drowsy', doze: 'asleep', win: 'idle' };
+  let speed = 1;
   function heroPlay(clip) {
-    if (!inst || !inst.skeleton.data.findAnimation(clip)) return;
-    if (inst === bonusInst) {
-      inst.play(clip, clip === 'anticipation');
-      if (clip !== 'anticipation') inst.queue('idle', true, 0);
-      return;
-    }
+    if (!inst || !inst.skeleton.data.findAnimation(clip)) return false;
     awakeUntil = performance.now() + AWAKE_MS;
     if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
-    inst.play(clip, false);
-    inst.queue(clip === 'doze' ? 'asleep' : 'drowsy', true, 0);
+    if (clip === 'win' && window.Sound) Sound.playSfx('heroWoohoo');
+    if ((clip === 'toast' || clip === 'wake') && window.Sound) Sound.playSfx('heroWake');
+    const loop = LOOPS.has(clip);
+    inst.play(clip, loop);
+    if (!loop && NEXT[clip]) inst.queue(NEXT[clip], true, 0);
+    inst.animationState.timeScale = speed;
+    return true;
+  }
+  function heroSpeed(x) {
+    speed = x;
+    for (const i of [baseInst, bonusInst]) if (i) i.animationState.timeScale = x;
   }
 
-  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood, heroPlay, heroInst: () => inst });
+  window.UXFX = Object.assign(window.UXFX || {}, { hero: setMood, heroPlay, heroSpeed, heroInst: () => inst });
 })();
