@@ -21,7 +21,9 @@
     sfxVolume: 0.7,
     musicVolume: 0.35,
     events: {
-      base: { kind: 'music', group: 'Музыка', label: 'Музыка — база', src: [`${OWN}BG_Base.flac${V}`, `${SG}BG_Base.mp3`] },
+      // base (2026-12-02): the client's smoky blues-rock, 85.8 s loop (scripts/uniqorn_christmas_music/
+      // base_blues.py); the first base track stays as variant B
+      base: { kind: 'music', group: 'Музыка', label: 'Музыка — база', src: [`${OWN}BG_Base.flac?p=2`, `${OWN}BG_Base_jazz.flac${V}`, `${SG}BG_Base.mp3`] },
       bonus: { kind: 'music', group: 'Музыка', label: 'Музыка — фриспины', src: [`${OWN}BG_Bonus.flac${V}`, `${SG}BG_Bonus.wav`] },
 
       spinStart: { group: 'Спин', label: 'Старт спина (0.1 с после нажатия)', src: [sfx('spinStart'), `${SG}SPIN_Start.mp3`, `${COMMON}reel-start.mp3`] },

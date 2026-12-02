@@ -253,7 +253,7 @@ def build(src_dir):
     box[fy0 + 28:fy1 + 28, fx0:fx1] = True
     # yu / hoo were the first win (client 2026-12-02: "creepy") — the win is now HO-HO-HO (ho = open
     # belly laugh, eyes shut; ho2 = the laugh between two HOs)
-    for k in ("blink", "grin", "ho", "ho2"):
+    for k in ("blink", "grin"):
         g = np.array(Image.open(FACES / f"gen_{k}.png").convert("RGB")).astype(np.float32)
         g = cv2.resize(g, (1179, 1179), interpolation=cv2.INTER_AREA)
         w = ha.ecc(sq, g, scale=.5)                                # whole-figure fit
@@ -386,11 +386,9 @@ def build(src_dir):
         def seg_(a, b, f=.05):
             return clamp((t - a) / f) * clamp((b - t) / f)
         HOS = (.12, .62, 1.12)                              # each HO starts here, holds .32 s
-        ho = max(seg_(a, a + .32) for a in HOS)
-        ho2 = seg_(.12, 1.5, .04) * (1 - ho)                # between the HOs
-        grin = seg_(1.5, W_D - .25, .12)
-        show(fr, "face_ho", ho)
-        show(fr, "face_ho2", ho2)
+        # (2026-12-02: the shut-eye laugh faces ho / ho2 looked bad — dropped; the HO beats stay,
+        # with the wide open-eyed grin over the whole win)
+        grin = seg_(.06, W_D - .25, .1)
         show(fr, "face_grin", grin)
         beat = sum(math.exp(-((t - a - .08) / .09) ** 2) for a in HOS)
         hb = fr["b:head"]

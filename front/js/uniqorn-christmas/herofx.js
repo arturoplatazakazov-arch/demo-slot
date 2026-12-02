@@ -8,7 +8,7 @@
 (function () {
   if (!window.SpineEngine || !window.spine) return;
   const VER = '24';
-  const VER_BONUS = '5';
+  const VER_BONUS = '6';
   const AWAKE_MS = 14000;
   const POINT_CHANCE = 0.4;
   const stageEl = document.getElementById('stage');
