@@ -29,6 +29,23 @@ function spineLoadJson(assetManager, path) {
   });
 }
 
+// re-upload a GLTexture premultiplied by the browser (and again whenever the context restores it)
+function spinePremultiplyOnUpload(tex) {
+  if (!tex || tex.__pmaUpload) return;
+  tex.__pmaUpload = true;
+  const update = tex.update.bind(tex);
+  tex.update = (useMipMaps) => {
+    update(useMipMaps);
+    const gl = tex.context.gl;
+    tex.bind();
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tex._image);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (useMipMaps) gl.generateMipmap(gl.TEXTURE_2D);
+  };
+  tex.update(tex.useMipMaps);
+}
+
 class SpineResource {
   constructor(skeletonData, premultipliedAlpha = true) {
     this.skeletonData = skeletonData;
@@ -62,7 +79,12 @@ class SpineResource {
   // cacheKey (optional): a separate cache entry for the same files — needed
   // when one skeleton is drawn by two SpineStages (two WebGL contexts: each
   // needs its own textures, but the cache is keyed by path only).
-  static load(assetManager, folderPath, { premultipliedAlpha = true, version = '', skeleton = '', cacheKey = '' } = {}) {
+  // premultiplyOnUpload (optional): the atlas PNG is straight alpha and the browser premultiplies
+  // it while uploading the texture; drawn as PMA (pass premultipliedAlpha: true). Straight PNGs
+  // survive palette compressors (TinyPNG & co.), which wreck PMA files: they put grey into fully
+  // transparent pixels and mis-colour soft edges. Premultiplying at upload makes the colour of
+  // transparent pixels irrelevant, so linear filtering never bleeds it in at the edges.
+  static load(assetManager, folderPath, { premultipliedAlpha = true, version = '', skeleton = '', cacheKey = '', premultiplyOnUpload = false } = {}) {
     const key = cacheKey || (skeleton ? `${folderPath}#${skeleton}` : folderPath);
     if (spineResourceCache.has(key)) return spineResourceCache.get(key);
     const q = version ? `?v=${version}` : '';
@@ -71,6 +93,7 @@ class SpineResource {
         spineLoadTextureAtlas(assetManager, `${folderPath}/animation.atlas${q}`),
         spineLoadJson(assetManager, `${folderPath}/${skeleton || 'animation'}.json${q}`),
       ]);
+      if (premultiplyOnUpload) for (const page of atlas.pages) spinePremultiplyOnUpload(page.texture);
       const atlasLoader = new spine.AtlasAttachmentLoader(atlas);
       const skeletonJson = new spine.SkeletonJson(atlasLoader);
       const skeletonData = skeletonJson.readSkeletonData(json);

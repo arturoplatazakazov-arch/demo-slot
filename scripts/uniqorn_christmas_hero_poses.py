@@ -44,7 +44,7 @@ SRC = ROOT / "front/img/uniqorn-christmas/src/hero"
 POSES = SRC / "poses"
 SNOUT_OUT = ROOT / "front/img/uniqorn-christmas/src/snout/out"
 SNOUT_OUT2 = ROOT / "front/img/uniqorn-christmas/src/snout/out2"   # emotions redrawn FROM out/base_rest.png
-OUT = ROOT / "front/img/uniqorn-christmas/spine/hero"
+OUT = ROOT / "front/img/uniqorn-christmas/spine/hero_s"   # straight-alpha atlas (2026-12-03); spine/hero = the old PMA one, kept for stale clients
 FW, FH = 1312, 1172
 W, H = 1271, 1230
 GRID = 22
@@ -272,6 +272,30 @@ def step_cuts(rig, jump=.5):
                     k0["curve"] = "stepped"
 
 
+def chair_img():
+    """the armchair (frame px). Its inside — the back behind the hero — is drawn near-black by the
+    designer (the hero always covered it); the raised arm of the toast / point opens it up and it
+    read as a black blot (2026-12-03): the dark inside is made see-through (the room shows), its
+    lit leather and the edges stay"""
+    c = rgba(SRC / "parts/chair.png")
+    lum = c[..., :3] @ np.float32([.299, .587, .114])
+    dark = np.clip((60 - lum) / 35, 0, 1) * (c[..., 3] > 200)
+    # only the inner back: a big dark area, not the creases and studs of the leather
+    n, lab, st, _ = cv2.connectedComponentsWithStats((dark > .5).astype(np.uint8))
+    big = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] > 20000])
+    big = cv2.morphologyEx(big.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)).astype(np.float32)
+    k = cv2.GaussianBlur(big, (0, 0), 12) * np.maximum(dark, cv2.GaussianBlur(dark, (0, 0), 6))
+    # the back only, above the seat cushion (the seat, the floor shadow keep their darkness)
+    yy = np.arange(c.shape[0], dtype=np.float32)[:, None]
+    k *= np.clip((CHAIR_BACK_TO - yy) / 60, 0, 1)
+    c[..., 3] *= 1 - CHAIR_SEE_THROUGH * np.clip(k, 0, 1)
+    return c
+
+
+CHAIR_SEE_THROUGH = 0.0   # how much of the dark inside goes (1 = all); 0: off — the user retouches parts/chair.png himself (2026-12-03)
+CHAIR_BACK_TO = 700       # frame px: the back ends here, fading out over 60 px above (the seat is below)
+
+
 def build():
     orig = rgba(SRC / "santa_src.png")
     ref = on_white(orig)
@@ -310,7 +334,8 @@ def build():
 
     rig = sa.Rig("hero")
     rig.bone("chair_b")
-    rig.part("chair", rgba(SRC / "parts/chair.png"), "chair_b")
+    chair = chair_img()
+    rig.part("chair", chair, "chair_b")
     J = {k: fxy(s2f(v)) for k, v in JOINTS.items()}
     rig.bone("root_b", "root", J["root"])
     rig.bone("chest", "root_b", J["chest"])
@@ -380,7 +405,6 @@ def build():
     # ---- the drawn poses for pointing (static, swapped in)
     # the arm poses as overlays of only the area that differs from the start pose: the pose over
     # the (static) armchair, so painting it also covers the resting arm it replaces
-    chair = rgba(SRC / "parts/chair.png")
     comp_base = over(chair, frame(base))
     hz = np.zeros((H, W), np.float32)
     hz[100:470, 415:870] = 255                      # the head (santa px)
@@ -620,6 +644,9 @@ def build():
     rig.clip("win", W_END, win)
     rig.clip("point", P_END, point)
     step_cuts(rig)
+    # straight alpha (2026-12-03): the atlases go through a palette compressor, which wrecks PMA
+    # files; herofx.js loads them with premultiplyOnUpload
+    rig.straight = True
     rig.write(OUT)
 
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNIQristmas — герой</title>
 <!-- Превью Spine-анимаций обоих героев в комнате игры. Базовый — scripts/uniqorn_christmas_hero_poses.py
-     (spine/hero/), бонусный — scripts/uniqorn_christmas_hero_bonus.py (spine/hero_bonus/).
+     (spine/hero_s/), бонусный — scripts/uniqorn_christmas_hero_bonus.py (spine/hero_bonus_s/).
      ?h=bonus — сразу бонусный. window.__seek(clip, t) — замереть на кадре (для проверки по кадрам). -->
 <link rel="stylesheet" href="css/fonts.css">
 <style>
@@ -35,18 +35,18 @@
 <main><div class="scene" id="scene"><div class="hero-box" id="heroBox"></div></div></main>
 <canvas id="lab"></canvas>
 <script src="vendor/spine-webgl.js"></script>
-<script src="js/spine-engine.js?v=10"></script>
+<script src="js/spine-engine.js?v=11"></script>
 <script>
 (async () => {
   const VER = String(Date.now());
   const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
   const HEROES = {
-    base: { folder: 'hero', label: 'Базовый', clips: [['idle', 'Сон (idle)', true], ['idle2', 'Клюёт носом (idle2)', true], ['win', 'Выигрыш (win)', false], ['point', 'Показывает на BUY BONUS (point)', false]] },
-    bonus: { folder: 'hero_bonus', label: 'Бонусный', clips: [['idle', 'Айдл (idle)', true], ['win', 'Выигрыш (win)', false]] },
+    base: { folder: 'hero_s', label: 'Базовый', clips: [['idle', 'Сон (idle)', true], ['idle2', 'Клюёт носом (idle2)', true], ['win', 'Выигрыш (win)', false], ['point', 'Показывает на BUY BONUS (point)', false]] },
+    bonus: { folder: 'hero_bonus_s', label: 'Бонусный', clips: [['idle', 'Айдл (idle)', true], ['win', 'Выигрыш (win)', false]] },
   };
   const insts = {};
   for (const [k, h] of Object.entries(HEROES)) {
-    const res = await SpineEngine.SpineResource.load(stage.assetManager, `img/uniqorn-christmas/spine/${h.folder}`, { premultipliedAlpha: true, version: VER });
+    const res = await SpineEngine.SpineResource.load(stage.assetManager, `img/uniqorn-christmas/spine/${h.folder}`, { premultipliedAlpha: true, premultiplyOnUpload: true, version: VER });
     const inst = res.createInstance();
     inst.anchorEl = document.getElementById('heroBox');
     inst.fit = 1;

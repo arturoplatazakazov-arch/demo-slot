@@ -28,6 +28,9 @@ def load_atlas(d):
             if re.search(r"\.png(\?.*)?$", ln):
                 fn = re.sub(r"\?.*$", "", ln)
                 page = np.asarray(Image.open(Path(d) / fn).convert("RGBA")).astype(np.float32) / 255
+                if "pma:true" not in "\n".join(at):          # a straight-alpha atlas: premultiply here
+                    page = page.copy()
+                    page[..., :3] *= page[..., 3:4]
                 pages[fn] = page
                 cur = None
             else:

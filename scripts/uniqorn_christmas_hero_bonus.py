@@ -48,7 +48,7 @@ SNOUT_OUT = ROOT / "front/img/uniqorn-christmas/src/snout/out"
 # the faces were redrawn by ChatGPT from the hero on a white 1179 square (hero-bonus.png pasted at
 # (0, 28)); only the area of the face that changed is kept, in hero-bonus.png px
 FACE_BOX = (395, 165, 760, 545)   # (soft edges; the left side clears the ear)
-OUT = ROOT / "front/img/uniqorn-christmas/spine/hero_bonus"
+OUT = ROOT / "front/img/uniqorn-christmas/spine/hero_bonus_s"   # straight-alpha atlas (2026-12-03); spine/hero_bonus = the old PMA one
 KEEP = ROOT / "front/img/uniqorn-christmas/src/hero_bonus"
 FW, FH = 1312, 1172
 GRID = 22
@@ -486,6 +486,9 @@ def build(src_dir):
             for k0, k1 in zip(keys, keys[1:]):
                 if abs(int(k0["color"][6:], 16) - int(k1["color"][6:], 16)) > 127 and k1["time"] - k0["time"] < .05:
                     k0["curve"] = "stepped"
+    # straight alpha (2026-12-03): the atlases go through a palette compressor, which wrecks PMA
+    # files; herofx.js loads them with premultiplyOnUpload
+    rig.straight = True
     rig.write(OUT)
 
 

@@ -6,12 +6,14 @@
 //                two now and then between idle loops — and 'win' (the toast);
 //   bonus hero — 'idle' (loop), 'win'.
 // slot.js calls UXFX.hero(mood): 'cheer' (a winning cascade step) plays the win.
-// Skeletons: scripts/uniqorn_christmas_hero_poses.py -> spine/hero/,
-//            scripts/uniqorn_christmas_hero_bonus.py -> spine/hero_bonus/.
+// Skeletons: scripts/uniqorn_christmas_hero_poses.py -> spine/hero_s/,
+//            scripts/uniqorn_christmas_hero_bonus.py -> spine/hero_bonus_s/ — straight-alpha atlases
+//            (palette-compressed, premultiplied by the browser on upload); the old PMA folders
+//            spine/hero, spine/hero_bonus stay as they were for clients with a cached old page.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '43';
-  const VER_BONUS = '9';
+  const VER = '45';
+  const VER_BONUS = '10';
   const IDLE2_EVERY = [2, 4];   // idle loops between two idle2 / point (random in this range)
   const POINT_CHANCE = 0.5;
   const stageEl = document.getElementById('stage');
@@ -59,14 +61,23 @@
   }
   // while he points, the hero canvas sits above the BUY BONUS sign (z 6), so the finger touches it
   // instead of slipping under it; back below once the clip is over
-  function liftFor(entry, on) {
-    if (entry.animation && entry.animation.name === 'point') canvas.style.zIndex = on ? '7' : '';
+  // (the table in front of him — z 2, above the hero's z 1 — goes up with him, to 8, or his boot
+  // and the armchair would come out over it; nothing else overlaps the table)
+  const tableEl = document.getElementById('table');
+  // decided whenever a clip starts (the clip after 'point' starts on the pose it ends on, the
+  // finger is long down by then): lifted only while 'point' is the clip playing
+  function liftFor(entry) {
+    const on = !!entry.animation && entry.animation.name === 'point';
+    canvas.style.zIndex = on ? '7' : '';
+    if (tableEl) tableEl.style.zIndex = on ? '8' : '';
   }
 
   function syncMode() {
     const want = !isBase() && bonusInst ? bonusInst : baseInst;
     if (!want || want === inst) return;
     if (inst) stage.removeBase(inst);
+    canvas.style.zIndex = '';
+    if (tableEl) tableEl.style.zIndex = '';
     inst = want;
     stage.addBase(inst);
     inst.play('idle', true);
@@ -90,7 +101,7 @@
   const screenEl = document.getElementById('screen');
   if (screenEl) new MutationObserver(syncMode).observe(screenEl, { attributes: true, attributeFilter: ['data-mode'] });
 
-  SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER })
+  SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero_s', { premultipliedAlpha: true, premultiplyOnUpload: true, version: VER })
     .then((res) => {
       inst = baseInst = res.createInstance();
       inst.anchorEl = canvas;
@@ -109,15 +120,14 @@
       inst.animationState.data.defaultMix = 0.25;
       inst.animationState.addListener({
         complete: onComplete,
-        start: (e) => liftFor(e, true),
-        end: (e) => liftFor(e, false),
+        start: liftFor,
       });
       stage.addBase(inst);
       inst.play('idle', true);
       // the static picture IS the idle clip's first frame (rendered from this skeleton), so
       // the swap is invisible — hide it only once the canvas has actually drawn a frame
       requestAnimationFrame(() => requestAnimationFrame(() => { heroImg.style.visibility = 'hidden'; }));
-      return SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero_bonus', { premultipliedAlpha: true, version: VER_BONUS });
+      return SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero_bonus_s', { premultipliedAlpha: true, premultiplyOnUpload: true, version: VER_BONUS });
     })
     .then((res) => {
       if (!res) return;

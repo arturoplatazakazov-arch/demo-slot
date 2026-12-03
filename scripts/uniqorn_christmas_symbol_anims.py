@@ -659,16 +659,18 @@ class Rig:
         PW = max(px + w for px, _, w, _ in places.values())
         PH = max(py + h for _, py, _, h in places.values())
         page = np.zeros((PH, PW, 4), np.float32)
+        straight = getattr(self, "straight", False)   # straight alpha (premultiplied by the runtime on upload)
         for n, im in self.regions.items():
             px, py, w, h = places[n]
             pm = im.copy()
-            pm[..., :3] *= pm[..., 3:4] / 255
+            if not straight:
+                pm[..., :3] *= pm[..., 3:4] / 255
             page[py:py + h, px:px + w] = pm
         out.mkdir(parents=True, exist_ok=True)
         img = Image.fromarray(np.clip(page, 0, 255).astype(np.uint8), "RGBA")
         img.save(out / f"{self.code}.png", optimize=True)
         v = hashlib.md5(img.tobytes()).hexdigest()[:8]
-        lines = [f"{self.code}.png?v={v}", f"size:{PW},{PH}", "filter:Linear,Linear", "pma:true"]
+        lines = [f"{self.code}.png?v={v}", f"size:{PW},{PH}", "filter:Linear,Linear", "pma:false" if straight else "pma:true"]
         for n, (px, py, w, h) in places.items():
             lines += [n, f"bounds:{px},{py},{w},{h}"]
         (out / "animation.atlas").write_text("\n".join(lines) + "\n")
