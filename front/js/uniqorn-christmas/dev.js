@@ -220,11 +220,11 @@
       ] },
       { title: 'Герой', sections: [
         { title: 'Базовый герой (переключает в базу)', items: [
-          ...[['asleep', 'Спит (луп)'], ['wake', 'Просыпается'], ['drowsy', 'Сонный (луп)'], ['toast', 'Вин: тост'],
-            ['point', 'Тычет на BUY BONUS'], ['doze', 'Засыпает']].map(([clip, label]) => ({ label, run: () => heroClip('base', clip) })),
+          ...[['idle', 'idle: спит (луп)'], ['idle2', 'idle2: клюёт носом'], ['win', 'win: тост']]
+            .map(([clip, label]) => ({ label, run: () => heroClip('base', clip) })),
         ] },
         { title: 'Бонусный герой (переключает в бонус)', items: [
-          ...[['idle', 'Айдл (луп): моргает, ухмыляется'], ['win', 'Вин: ХО-ХО-ХО'], ['anticipation', 'Ожидание (луп)']]
+          ...[['idle', 'idle (луп)'], ['win', 'win']]
             .map(([clip, label]) => ({ label, run: () => heroClip('freespins', clip) })),
         ] },
         { title: 'Скорость анимаций героя', items: [

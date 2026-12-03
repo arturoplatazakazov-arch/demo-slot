@@ -15,7 +15,8 @@ Clips:
     idle          6 s loop  breathing, head drift, boots sway, the cigar ember glowing, smoke curls
     win           2.4 s     a chuckle that bounces him in the chair, the glass lifted for a toast,
                             a puff of smoke, the ember flaring, sparkles at the glass; ends on idle
-    anticipation  2 s loop  leans in, the ember burning hot, quick puffs
+(the 'anticipation' clip is no longer exported — the client's set is idle + win, 2026-12-03;
+ the faces swap as cuts, the grin's snout moved onto the drawing's snout)
 Output: front/img/uniqorn-christmas/spine/hero_bonus/
 """
 from __future__ import annotations
@@ -162,7 +163,26 @@ def _square(hero_png):
     return hero_a, sq
 
 
-def face_patch(hero_png, path, keep_above=None):
+def snout_shift(g, dx, dy, y0, y1, cx, rx, yb, ryb):
+    """move the snout + mouth of a redraw by (dx, dy) (square px): full inside a soft box around
+    them, nothing above y0 (the eyes), fading out sideways past rx from cx (the cheeks and the jaw
+    outline stay) and below yb (the chin, the chain)"""
+    h, w = g.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    k = np.clip((yy - y0) / (y1 - y0), 0, 1)
+    k = k * k * (3 - 2 * k)
+    k *= np.exp(-((xx - cx) / rx) ** 4) * np.exp(-(np.maximum(yy - yb, 0) / ryb) ** 4)
+    return cv2.remap(g, xx - dx * k, yy - dy * k, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+# the grin's own snout came out ~24 px higher than the drawing's (nostrils at hero px (564, 338) /
+# (655, 346) vs the drawing's (570, 362) / (656, 372)) — the nose jumped whenever the face swapped
+# (2026-12-03); its snout and mouth are moved down onto the drawing's snout, the eyes, the cheeks
+# and the jaw outline stay
+GRIN_SHIFT = dict(dx=3.0, dy=24.0, y0=290, y1=355, cx=610, rx=170, yb=430, ryb=80)   # hero-bonus.png px
+
+
+def face_patch(hero_png, path, keep_above=None, shift=None):
     """RGBA patch (hero-bonus.png coords) of the face of a ChatGPT redraw `path` (the hero on the
     1179 white square, at (0, 28)): ECC on the figure, then on the head; only what differs from the
     drawing, in a soft FACE_BOX, tone-matched, kept inside the designer's outline."""
@@ -177,6 +197,11 @@ def face_patch(hero_png, path, keep_above=None):
     hm = cv2.dilate(box.astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
     w2 = ha.ecc(sq, g, mask=hm, scale=1.0)                     # then the head
     g = ha.warp_to(g, w2, (1179, 1179))
+    if shift is not None:
+        sh = dict(shift)
+        for k in ("y0", "y1", "yb"):
+            sh[k] += 28
+        g = snout_shift(g, **sh)
     ch = ha.changed(g, sq, 24, 2.0) & box
     ch = ha.components(ch, 150)
     ch = cv2.morphologyEx(ch.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((35, 35), np.uint8)) > 0
@@ -312,7 +337,8 @@ def build(src_dir):
     # ride the head's nods (yu / hoo / ho / ho2 dropped 2026-12-02; since then both are the redraws
     # with the horse snout)
     for k in ("blink", "grin"):
-        pim, area = face_patch(hero_png, SNOUT_OUT / f"bonus_{k}.png", keep_above=BLINK_Y if k == "blink" else None)
+        pim, area = face_patch(hero_png, SNOUT_OUT / f"bonus_{k}.png", keep_above=BLINK_Y if k == "blink" else None,
+                               shift=GRIN_SHIFT if k == "grin" else None)
         pim.save(KEEP / f"face_{k}.png")
         pf = np.zeros((FH, FW, 4), np.float32)
         place(pf, pim, HO[0], HO[1], HK)
@@ -341,7 +367,19 @@ def build(src_dir):
         rig.bone(f"st{i}", "toast_b", at)
         rig.slot(f"st{i}", f"st{i}", {f"st{i}": ("star", at, s)}, f"st{i}", (1, 1, 1, 0), "additive")
 
+    # the face swaps are ATTACHMENT timelines (2026-12-03): they switch in one frame even inside
+    # the runtime's 0.25 s mix between clips, never two faces half-transparent over each other
+    SWAP = ("face_blink", "face_grin")
+    for nm in SWAP:
+        sl = next(x for x in rig.slots if x["name"] == nm)
+        sl["color"] = rig.setup[nm] = "ffffffff"
+        sl.pop("attachment", None)
+        rig.setup_att[nm] = None
+
     def show(fr, slot, k, rgb=(1, 1, 1)):
+        if slot in SWAP:
+            fr[f"a:{slot}"] = slot if k >= .5 else None
+            return
         fr[f"s:{slot}"] = (*rgb, clamp(k))
 
     def breath(fr, t, period=3.0, amp=1.0, head=(0.0, 0.0, 0.0), drift=6.0, lean=0.0):
@@ -371,9 +409,9 @@ def build(src_dir):
         show(fr, "ember", (.35 + .45 * p) * k)
 
     def blink(fr, t, t0, d=.16):
-        k = clamp((t - t0) / .05) * clamp((t0 + d - t) / .05)
-        if k > 0:
-            show(fr, "face_blink", k)
+        # a cut, not a dissolve (2026-12-03): two eye drawings half-transparent = doubled lids
+        if t0 <= t < t0 + d:
+            show(fr, "face_blink", 1)
 
     def idle(t):
         fr = {}
@@ -416,11 +454,12 @@ def build(src_dir):
         # laugh between them, each HO with a nod and a heave of the chest; then a content grin
         def seg_(a, b, f=.05):
             return clamp((t - a) / f) * clamp((b - t) / f)
-        HOS = (.12, .62, 1.12)                              # each HO starts here, holds .32 s
+        HOS = (.3, .8, 1.3)                                 # each HO starts here, holds .32 s
         # (2026-12-02: the shut-eye laugh faces ho / ho2 looked bad — dropped; the HO beats stay,
         # with the wide open-eyed grin over the whole win)
-        grin = seg_(.06, W_D - .25, .1)
-        show(fr, "face_grin", grin)
+        # the grin is a CUT (2026-12-03): in after the 0.25 s mix from the idle, out before the end,
+        # never half-transparent over the drawing (that showed two snouts and two mouths)
+        show(fr, "face_grin", 1 if .28 <= t < W_D - .3 else 0)
         beat = sum(math.exp(-((t - a - .08) / .09) ** 2) for a in HOS)
         hb = fr["b:head"]
         hb["rotate"] = hb.get("rotate", 0) + 1.8 * beat
@@ -441,7 +480,12 @@ def build(src_dir):
 
     rig.clip("idle", 6.0, idle)
     rig.clip("win", W_D, win)
-    rig.clip("anticipation", 2.0, anticipation)
+    for a in rig.anims.values():          # the face cuts: hold the key before each jump (stepped)
+        for tl in a["slots"].values():
+            keys = tl.get("rgba", [])
+            for k0, k1 in zip(keys, keys[1:]):
+                if abs(int(k0["color"][6:], 16) - int(k1["color"][6:], 16)) > 127 and k1["time"] - k0["time"] < .05:
+                    k0["curve"] = "stepped"
     rig.write(OUT)
 
 

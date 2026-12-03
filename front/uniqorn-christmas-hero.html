@@ -4,27 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNIQristmas — герой</title>
-<!-- Превью Spine-анимаций героя (Санта-единорог в кресле). Скелет —
-     scripts/uniqorn_christmas_hero_spine.py (img/uniqorn-christmas/spine/hero/), части —
-     scripts/uniqorn_christmas_hero_art.py. Кресло неподвижно. -->
+<!-- Превью Spine-анимаций обоих героев в комнате игры. Базовый — scripts/uniqorn_christmas_hero_poses.py
+     (spine/hero/), бонусный — scripts/uniqorn_christmas_hero_bonus.py (spine/hero_bonus/).
+     ?h=bonus — сразу бонусный. window.__seek(clip, t) — замереть на кадре (для проверки по кадрам). -->
 <link rel="stylesheet" href="css/fonts.css">
 <style>
   :root { --bg: #14040f; --panel: #241029; --line: rgba(255, 207, 90, 0.16); --text: #fff3e2; --muted: #c9a9b8; --accent: #7fe03a; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Baloo 2', system-ui, sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 21px; font-weight: 800; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 19px; font-weight: 800; }
   a.back { color: var(--text); text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 207, 90, 0.6); }
   .tools { display: flex; flex-wrap: wrap; gap: 8px; }
-  button.tool { font: inherit; font-size: 14px; color: var(--text); cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(127, 224, 58, 0.35); background: var(--panel); }
+  button.tool { font: inherit; font-size: 14px; color: var(--text); cursor: pointer; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(127, 224, 58, 0.35); background: var(--panel); }
   button.tool[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  main { display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 24px; align-items: flex-start; }
-  /* a crop of the desktop room around the hero: x 0..900, y 150..940 of the 1932 x 940 PSB frame */
-  .scene { position: relative; width: min(760px, 100%); aspect-ratio: 900 / 790; border-radius: 14px; overflow: hidden; background: #2a0f24; }
-  .scene img { position: absolute; left: 0; top: calc(-150 / 790 * 100%); width: calc(1932 / 900 * 100%); height: auto; }
-  .hero-box { position: absolute; left: calc(93 / 900 * 100%); top: calc(61 / 790 * 100%); width: calc(656 / 900 * 100%); height: calc(586 / 790 * 100%); }
-  .notes { max-width: 380px; font-size: 14px; color: var(--muted); line-height: 1.45; }
-  .notes b { color: var(--text); }
+  main { padding: 12px 16px; }
+  .scene { position: relative; width: min(100%, calc((100vh - 90px) * 656 / 586)); aspect-ratio: 656 / 586; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #3b1a2e; }
+  .scene.bonus { background: #1d2340; }
+  .hero-box { position: absolute; inset: 0; }
   canvas#lab { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
 </style>
 </head>
@@ -32,57 +29,74 @@
 <header>
   <a class="back" href="uniqorn-christmas.html">← К игре</a>
   <h1>UNIQristmas — герой</h1>
+  <div class="tools" id="which"></div>
   <div class="tools" id="tools"></div>
 </header>
-<main>
-  <div class="scene"><img src="img/uniqorn-christmas/img/bg_desk.jpg" alt=""><div class="hero-box" id="heroBox"></div></div>
-  <div class="notes">
-    <p><b>Спит</b> — стартовое состояние: голова на груди, глаза закрыты, глубокое медленное дыхание. Кресло не двигается.</p>
-    <p><b>Просыпается</b> — всхрапывает, голова вскидывается, глаза приоткрываются, тяжело моргает.</p>
-    <p><b>Сонный</b> — сидит с тяжёлыми веками, медленно моргает, иногда клюёт носом и ловит себя.</p>
-    <p><b>На бонус</b> — рука поднимается через два промежуточных кадра, показывает на Buy Bonus, подмигивает, опускается. Тело не двигается.</p>
-    <p><b>Засыпает</b> — веки закрываются, голова опускается на грудь — обратно в сон.</p>
-    <p>В игре: спит; выигрыш будит его, он сидит сонный и иногда тыкает на бонус; 14 с без выигрышей — снова засыпает.</p>
-  </div>
-</main>
+<main><div class="scene" id="scene"><div class="hero-box" id="heroBox"></div></div></main>
 <canvas id="lab"></canvas>
 <script src="vendor/spine-webgl.js"></script>
 <script src="js/spine-engine.js?v=10"></script>
 <script>
 (async () => {
-  const VER = '24';
+  const VER = String(Date.now());
   const stage = new SpineEngine.SpineStage(document.getElementById('lab'));
-  const res = await SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER });
-  const inst = res.createInstance();
-  inst.anchorEl = document.getElementById('heroBox');
-  inst.fit = 1;
-  inst.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
-  stage.addBase(inst);
-  const A = [['asleep', 'Спит (луп)', true], ['wake', 'Просыпается', false], ['drowsy', 'Сонный (луп)', true], ['point', 'На бонус', false], ['doze', 'Засыпает', false]];
-  const NEXT = { wake: 'drowsy', point: 'drowsy', doze: 'asleep' };
-  const tools = document.getElementById('tools');
-  const buttons = [];
-  const play = (name, loop) => {
-    inst.skeleton.setToSetupPose();
-    inst.play(name, loop);
-    if (!loop) inst.queue(NEXT[name], true, 0);
-    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anim === name)));
+  const HEROES = {
+    base: { folder: 'hero', label: 'Базовый', clips: [['idle', 'Сон (idle)', true], ['idle2', 'Клюёт носом (idle2)', true], ['win', 'Выигрыш (win)', false]] },
+    bonus: { folder: 'hero_bonus', label: 'Бонусный', clips: [['idle', 'Айдл (idle)', true], ['win', 'Выигрыш (win)', false]] },
   };
-  for (const [name, label, loop] of A) {
-    const b = document.createElement('button');
-    b.className = 'tool'; b.type = 'button'; b.textContent = label; b.dataset.anim = name;
-    b.addEventListener('click', () => play(name, loop));
-    tools.appendChild(b); buttons.push(b);
+  const insts = {};
+  for (const [k, h] of Object.entries(HEROES)) {
+    const res = await SpineEngine.SpineResource.load(stage.assetManager, `img/uniqorn-christmas/spine/${h.folder}`, { premultipliedAlpha: true, version: VER });
+    const inst = res.createInstance();
+    inst.anchorEl = document.getElementById('heroBox');
+    inst.fit = 1;
+    inst.boundsOverride = { x: -656, y: -586, width: 1312, height: 1172 };
+    inst.animationState.data.defaultMix = 0.25;
+    insts[k] = inst;
   }
-  inst.animationState.data.defaultMix = 0.25;
-  play('asleep', true);
-  window.__hero = { inst, play };
+  let cur = null;
+  let which = 'base';
+  const tools = document.getElementById('tools');
+  const whichEl = document.getElementById('which');
+  function play(name, loop) {
+    if (!cur.skeleton.data.findAnimation(name)) return;
+    cur.animationState.timeScale = 1;
+    cur.play(name, loop);
+    if (!loop) cur.queue('idle', true, 0);
+    tools.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.anim === name)));
+  }
+  function choose(k) {
+    which = k;
+    if (cur) stage.removeBase(cur);
+    cur = insts[k];
+    stage.addBase(cur);
+    document.getElementById('scene').classList.toggle('bonus', k === 'bonus');
+    whichEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+    tools.innerHTML = '';
+    for (const [name, label, loop] of HEROES[k].clips) {
+      const b = document.createElement('button');
+      b.className = 'tool'; b.type = 'button'; b.textContent = label; b.dataset.anim = name;
+      b.addEventListener('click', () => play(name, loop));
+      tools.appendChild(b);
+    }
+    cur.skeleton.setToSetupPose();
+    play('idle', true);
+  }
+  for (const [k, h] of Object.entries(HEROES)) {
+    const b = document.createElement('button');
+    b.className = 'tool'; b.type = 'button'; b.textContent = h.label; b.dataset.k = k;
+    b.addEventListener('click', () => choose(k));
+    whichEl.appendChild(b);
+  }
+  choose(new URLSearchParams(location.search).get('h') === 'bonus' ? 'bonus' : 'base');
+  window.__hero = { insts, play, choose, cur: () => cur };
+  // freeze on one frame of a clip (optionally mixed from another clip `from` at time fromT)
   window.__seek = (name, t) => {
-    inst.skeleton.setToSetupPose();
-    const e = inst.animationState.setAnimation(0, name, false);
+    cur.skeleton.setToSetupPose();
+    const e = cur.animationState.setAnimation(0, name, false);
     e.trackTime = t; e.mixDuration = 0;
-    inst.animationState.timeScale = 0;
-    inst.animationState.apply(inst.skeleton);
+    cur.animationState.timeScale = 0;
+    cur.animationState.apply(cur.skeleton);
   };
   window.__ready = true;
 })();

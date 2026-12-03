@@ -1,16 +1,17 @@
 // UNIQristmas — the hero (Santa-unicorn in the armchair) as Spine. Replaces the static
 // santa.png (#hero stays as the fallback while the skeleton loads / without WebGL).
-// He is asleep by default ('asleep' loop). A win wakes him ('wake') and he sits there sleepy
-// ('drowsy' loop); while awake he now and then points at BUY BONUS ('point', base game only).
-// After AWAKE_MS without a win he dozes off again ('doze') -> 'asleep'.
-// slot.js calls UXFX.hero(mood): 'cheer' (a winning cascade step) and 'anticipation' wake him.
-// Skeleton: scripts/uniqorn_christmas_hero_poses.py -> img/uniqorn-christmas/spine/hero/.
+// The client's set (2026-12-03):
+//   base hero  — 'idle' (asleep, loop), 'idle2' (nodding off: wakes with a snort, heavy lids,
+//                drifts off again; played now and then between idle loops), 'win' (the toast);
+//   bonus hero — 'idle' (loop), 'win'.
+// slot.js calls UXFX.hero(mood): 'cheer' (a winning cascade step) plays the win.
+// Skeletons: scripts/uniqorn_christmas_hero_poses.py -> spine/hero/,
+//            scripts/uniqorn_christmas_hero_bonus.py -> spine/hero_bonus/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '36';
-  const VER_BONUS = '8';
-  const AWAKE_MS = 14000;
-  const POINT_CHANCE = 0.4;
+  const VER = '39';
+  const VER_BONUS = '9';
+  const IDLE2_EVERY = [2, 4];   // idle loops between two idle2 (random in this range)
   const stageEl = document.getElementById('stage');
   const heroImg = document.getElementById('hero');
   if (!stageEl || !heroImg) return;
@@ -23,8 +24,8 @@
   try { stage = new SpineEngine.SpineStage(canvas); } catch (e) { canvas.remove(); return; }
 
   let inst = null;
-  let awakeUntil = 0;
-  let pointedLast = false;
+  let baseInst = null;
+  let bonusInst = null;
   const isBase = () => {
     const screen = document.getElementById('screen');
     return !screen || screen.dataset.mode === 'base';
@@ -34,60 +35,32 @@
     return e && e.animation ? e.animation.name : '';
   };
 
-  function wakeUp() {
-    if (!inst) return;
-    awakeUntil = performance.now() + AWAKE_MS;
-    const cur = current();
-    if (cur === 'asleep' || cur === 'doze') {
-      if (window.Sound) Sound.playSfx('heroWake');
-      inst.play('wake', false);
-      inst.queue('drowsy', true, 0);
-    }
-  }
-
+  // a win on either hero; a win landing while one is still playing doesn't restart it
   function setMood(mood) {
-    if (inst && inst === bonusInst) return bonusMood(mood);
-    if (mood === 'cheer') return toast();
-    if (mood === 'anticipation') wakeUp();
+    if (!inst || mood !== 'cheer' || current() === 'win') return;
+    if (window.Sound) Sound.playSfx(inst === bonusInst ? 'heroWoohoo' : 'heroWake');
+    inst.play('win', false);
+    inst.queue('idle', true, 0);
   }
 
-  // a win: he jolts awake into a toast (glass up, big grin), then sits there sleepy ('drowsy');
-  // a win landing while he is still toasting doesn't restart it
-  function toast() {
-    if (!inst || !inst.skeleton.data.findAnimation('toast')) return wakeUp();
-    awakeUntil = performance.now() + AWAKE_MS;
-    if (current() === 'toast') return;
-    if (window.Sound) Sound.playSfx('heroWake');
-    inst.play('toast', false);
-    inst.queue('drowsy', true, 0);
+  // the base hero: after a few idle loops he nods off once ('idle2'), then sleeps on
+  const rnd = () => IDLE2_EVERY[0] + Math.floor(Math.random() * (IDLE2_EVERY[1] - IDLE2_EVERY[0] + 1));
+  let loopsLeft = rnd();
+  function onComplete(entry) {
+    if (inst !== baseInst || entry.animation.name !== 'idle') return;
+    if (--loopsLeft > 0) return;
+    loopsLeft = rnd();
+    inst.play('idle2', false);
+    inst.queue('idle', true, 0);
   }
 
-  // ---- the bonus level's hero (velvet suit, cigar): scripts/uniqorn_christmas_hero_bonus.py, the
-  // same 1312x1172 box, swapped in on the same canvas while the screen is in free spins
-  let baseInst = null;
-  let bonusInst = null;
-  function bonusMood(mood) {
-    const cur = current();
-    if (mood === 'cheer') {
-      if (cur !== 'win') {
-        if (window.Sound) Sound.playSfx('heroWoohoo');
-        bonusInst.play('win', false);
-        bonusInst.queue('idle', true, 0);
-      }
-    } else if (mood === 'anticipation') {
-      if (cur !== 'anticipation') bonusInst.play('anticipation', true);
-    } else if (cur === 'anticipation') {
-      bonusInst.play('idle', true);
-    }
-  }
   function syncMode() {
     const want = !isBase() && bonusInst ? bonusInst : baseInst;
     if (!want || want === inst) return;
     if (inst) stage.removeBase(inst);
     inst = want;
     stage.addBase(inst);
-    if (inst === bonusInst) inst.play('idle', true);
-    else inst.play('asleep', true);
+    inst.play('idle', true);
   }
   function fitBox(i) {
     i.anchorEl = canvas;
@@ -108,25 +81,6 @@
   const screenEl = document.getElementById('screen');
   if (screenEl) new MutationObserver(syncMode).observe(screenEl, { attributes: true, attributeFilter: ['data-mode'] });
 
-  // decisions are taken at the end of each sleepy loop
-  function onComplete(entry) {
-    const name = entry.animation.name;
-    if (name !== 'drowsy') return;
-    if (performance.now() > awakeUntil) {
-      inst.play('doze', false);
-      inst.queue('asleep', true, 0);
-      return;
-    }
-    if (!pointedLast && isBase() && Math.random() < POINT_CHANCE) {
-      pointedLast = true;
-      if (window.Sound) Sound.playSfx('heroPoint');
-      inst.play('point', false);
-      inst.queue('drowsy', true, 0);
-      return;
-    }
-    pointedLast = false;
-  }
-
   SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero', { premultipliedAlpha: true, version: VER })
     .then((res) => {
       inst = baseInst = res.createInstance();
@@ -146,8 +100,8 @@
       inst.animationState.data.defaultMix = 0.25;
       inst.animationState.addListener({ complete: onComplete });
       stage.addBase(inst);
-      inst.play('asleep', true);
-      // the static picture IS the asleep clip's first frame (rendered from this skeleton), so
+      inst.play('idle', true);
+      // the static picture IS the idle clip's first frame (rendered from this skeleton), so
       // the swap is invisible — hide it only once the canvas has actually drawn a frame
       requestAnimationFrame(() => requestAnimationFrame(() => { heroImg.style.visibility = 'hidden'; }));
       return SpineEngine.SpineResource.load(stage.assetManager, 'img/uniqorn-christmas/spine/hero_bonus', { premultipliedAlpha: true, version: VER_BONUS });
@@ -160,21 +114,15 @@
     })
     .catch((e) => console.warn('[uxfx] hero', e));
 
-  // DEV pult: play one clip, then back to the loop it belongs to
-  // DEV pult: play one clip of the hero on screen (loops stay on; one-shots go back to the loop
-  // they belong to), and a speed knob for looking at them slowly
-  const LOOPS = new Set(['asleep', 'drowsy', 'idle', 'anticipation']);
-  const NEXT = { wake: 'drowsy', point: 'drowsy', toast: 'drowsy', doze: 'asleep', win: 'idle' };
+  // DEV pult: play one clip of the hero on screen (one-shots go back to 'idle'), and a speed
+  // knob for looking at them slowly
   let speed = 1;
   function heroPlay(clip) {
     if (!inst || !inst.skeleton.data.findAnimation(clip)) return false;
-    awakeUntil = performance.now() + AWAKE_MS;
-    if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
-    if (clip === 'win' && window.Sound) Sound.playSfx('heroWoohoo');
-    if ((clip === 'toast' || clip === 'wake') && window.Sound) Sound.playSfx('heroWake');
-    const loop = LOOPS.has(clip);
+    if (clip === 'win' && window.Sound) Sound.playSfx(inst === bonusInst ? 'heroWoohoo' : 'heroWake');
+    const loop = clip === 'idle';
     inst.play(clip, loop);
-    if (!loop && NEXT[clip]) inst.queue(NEXT[clip], true, 0);
+    if (!loop) inst.queue('idle', true, 0);
     inst.animationState.timeScale = speed;
     return true;
   }

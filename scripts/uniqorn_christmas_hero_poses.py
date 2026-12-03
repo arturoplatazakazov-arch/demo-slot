@@ -8,11 +8,13 @@ that pose: drowsy (heavy lids), asleep (eyes shut, mouth open); a blink = the as
 The pointing pose is the designer's original art (src/hero/santa_src.png), reached through a
 drawn in-between (poses/arm_mid.png), with the wink face (parts/face_wink).
 Every redraw is registered onto santa_src by ECC. The armchair (parts/chair) never moves.
-Clips:
-    idle   8 s loop: breathing, two blinks, boots sway slowly
-    sleep  11 s: gets drowsy, head droops, falls asleep and snores, startles awake
-    point  2.6 s: only the arm: rest -> lift -> mid -> point (short dissolves), a wink, back down
-    toast  2.8 s: the win — a jolt into the toast drawing (poses/gen_toast.png), a happy bounce, back
+Clips (2026-12-03, the client's set):
+    idle   6 s loop: asleep — head on the chest, slow snoring breaths
+    idle2  9 s loop: nodding off — wakes with a snort, heavy lids, the head sinks, he catches himself,
+           drifts off again; starts and ends on the idle's pose
+    win    4 s: a snort, CUT to the toast drawing (poses/gen_toast.png): glass waved, laughing, bleary
+           eyes; CUT back, heavy lids, dozes off — ends on the idle's pose
+(The pointing poses / wink, wake, drowsy, doze are no longer exported.)
 Output: front/img/uniqorn-christmas/spine/hero/
 """
 
@@ -100,7 +102,7 @@ def on_white(a):
 
 
 def register(path, ref_rgb, mask=None):
-    g = np.array(Image.open(path).convert("RGB")).astype(np.float32)
+    g = on_white(np.array(Image.open(path).convert("RGBA")).astype(np.float32))   # a hand cut-out: on white
     g = cv2.resize(g, (W, H), interpolation=cv2.INTER_AREA)
     w = ha.ecc(ref_rgb, g, mask=mask, scale=.5 if mask is None else 1.0)
     gw = ha.warp_to(g, w, (W, H))
@@ -255,6 +257,18 @@ def frame(a):
     return ha.to_frame(a, W, H, IN_TB)
 
 
+def step_cuts(rig, jump=.5):
+    """a drawing swap is a CUT: where a slot's alpha jumps by more than `jump` between two
+    neighbouring frames, the earlier key is made stepped, so the runtime never shows the two
+    drawings half-transparent over each other (2026-12-03)"""
+    for a in rig.anims.values():
+        for tl in a["slots"].values():
+            keys = tl.get("rgba", [])
+            for k0, k1 in zip(keys, keys[1:]):
+                if abs(int(k0["color"][6:], 16) - int(k1["color"][6:], 16)) > jump * 255 and k1["time"] - k0["time"] < .05:
+                    k0["curve"] = "stepped"
+
+
 def build():
     orig = rgba(SRC / "santa_src.png")
     ref = on_white(orig)
@@ -262,7 +276,7 @@ def build():
     # base_rest.png) — no patching of the new snout onto the old drawing any more (the nose broke at
     # every seam). The emotions were redrawn FROM it changing only the eyes and the mouth (src/snout/
     # out2/), and only those two areas are taken from them, so the nose is always this one.
-    base_rgb, _ = register(SNOUT_OUT / "base_rest.png", ref)
+    base_rgb, bw_ = register(SNOUT_OUT / "base_rest.png", ref)
     hb = np.zeros((H, W), bool)
     fx0, fy0, fx1, fy1 = FACE_BOX
     hb[fy0 - 80:fy1, fx0 - 120:fx1 + 30] = True
@@ -272,8 +286,14 @@ def build():
         wl = ha.ecc(base_rgb, g, mask=hb, scale=1.0)
         return ha.warp_to(g, wl, (W, H))
 
-    base = cut_white(base_rgb, orig[..., 3])
-    base[..., 3] *= 1 - paper_mask(base_rgb, np.ones((H, W), np.float32))
+    # (2026-12-03) base_rest.png is now the user's hand cut-out (transparent PNG, the same 1254
+    # frame; white bits in the mane cleaned): its own alpha, no automatic white cut
+    src = cv2.resize(np.array(Image.open(SNOUT_OUT / "base_rest.png").convert("RGBA")).astype(np.float32),
+                     (W, H), interpolation=cv2.INTER_AREA)
+    src[..., :3] *= src[..., 3:4] / 255                                   # premultiplied for the warp
+    src = cv2.warpAffine(src, bw_, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=0)
+    a_ = src[..., 3:4]
+    base = np.dstack([np.where(a_ > 0, src[..., :3] * 255 / np.maximum(a_, 1e-3), 0), a_[..., 0]])   # straight, no white fringe
     faces = {}
     for k in ("drowsy", "asleep"):
         g, _ = register(SNOUT_OUT2 / f"base_{k}.png", ref)
@@ -380,26 +400,15 @@ def build():
     rig.part("face_wink", frame(face_patch(wk, base_rgb, base[..., 3], region=(EYES_POLY, MOUTH_POLY))), "root_b", visible=False)
     # ---- the toast (win): a whole ChatGPT redraw of the start pose — awake, grinning, the glass up
     # (poses/gen_toast.png, 2026-11-30); only the area that differs from the start pose is kept
-    toast_rgb, _ = register(SNOUT_OUT / "base_toast.png", ref)     # (with the horse snout, 2026-12-02)
-    toast = cut_white(toast_rgb, orig[..., 3])
-    # the raised cuff meets the white background in the redraw: the cut leaves ragged bits along it
-    # ("broken textures under the arm") — open the silhouette there and re-feather its edge
-    zone = field(TOAST_ARM, 1) > .5
-    zone = cv2.dilate(zone.astype(np.uint8), np.ones((41, 41), np.uint8)) > 0
-    solid = (toast[..., 3] > 128).astype(np.uint8)
-    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
-    clean = cv2.morphologyEx(solid, cv2.MORPH_OPEN, ker)
-    clean = ha.components(clean > 0, 3000)
-    soft = cv2.GaussianBlur(clean.astype(np.float32), (0, 0), 1.0)
-    toast[..., 3] = np.where(zone, np.minimum(toast[..., 3], soft * 255), toast[..., 3])
-    # and the fur the cut took for background (white enclosed by the figure): small holes there are
-    # filled back with the redraw's own pixels
-    n, lab, st, _ = cv2.connectedComponentsWithStats((1 - clean).astype(np.uint8))
-    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
-    holes = np.isin(lab, [i for i in range(1, n) if i not in border and st[i, cv2.CC_STAT_AREA] < 2500]) & zone
-    holes = cv2.dilate(holes.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-    toast[..., :3] = np.where(holes[..., None], toast_rgb, toast[..., :3])
-    toast[..., 3] = np.where(holes, 255, toast[..., 3])
+    # (2026-12-03) redrawn FROM base_rest (same face, intact glass) and cut out BY HAND by the user
+    # (base_toast_v2_cut.png, transparent PNG on the same 1254 frame) — no white-cut here: the
+    # automatic one ate the clear glass (its inside is the paper's white) and tore the white cuff
+    toast_rgb, tw = register(SNOUT_OUT / "base_toast_v2.png", ref)
+    cut = np.array(Image.open(SNOUT_OUT / "base_toast_v2_cut.png").convert("RGBA")).astype(np.float32)
+    cut = cv2.resize(cut, (W, H), interpolation=cv2.INTER_AREA)
+    cut_a = cv2.warpAffine(cut[..., 3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=0)
+    cut_rgb = cv2.warpAffine(cut[..., :3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=(255, 255, 255))
+    toast = np.dstack([cut_rgb, cut_a])
     comp = over(chair, frame(toast))
     d = ha.changed(comp, comp_base, 28, 2.0)
     yy, xx = np.mgrid[0:FH, 0:FW]
@@ -433,8 +442,29 @@ def build():
         ov[..., 3] = a_ * 255
         rig.part(nm, ov, bone, visible=False)
 
+    # drawing swaps go through ATTACHMENT timelines, not alpha (2026-12-03): an attachment switches
+    # in one frame even while the runtime mixes two clips (alpha would be cross-faded over the
+    # 0.25 s mix and show two faces / two arms half-transparent). These slots are opaque; the
+    # asleep face is on in the setup pose, the drowsy face is on exactly when it is off, the toast
+    # parts off.
+    SWAP = {"face_asleep": True, "face_drowsy": False, "toast_body": False, "toast_head": False, "toast_arm": False}
+    for nm, on in SWAP.items():
+        sl = next(x for x in rig.slots if x["name"] == nm)
+        sl["color"] = rig.setup[nm] = "ffffffff"
+        if not on:
+            sl.pop("attachment", None)
+            rig.setup_att[nm] = None
+
     def show(fr, slot, k):
-        fr[f"s:{slot}"] = (1, 1, 1, clamp(k))
+        if slot == "face_drowsy":
+            return                      # always the opposite of the asleep face (below)
+        if slot == "face_asleep":       # exactly one of the two faces is on: nothing shows through
+            fr["a:face_asleep"] = "face_asleep" if k >= .5 else None
+            fr["a:face_drowsy"] = None if k >= .5 else "face_drowsy"
+        elif slot in SWAP:
+            fr[f"a:{slot}"] = slot if k >= .5 else None
+        else:
+            fr[f"s:{slot}"] = (1, 1, 1, clamp(k))
 
     def breath(fr, t, period=2.0, amp=1.0, head=(0.0, 0.0, 0.0), drift=4.0):
         b = math.sin(TAU * t / period)
@@ -459,108 +489,95 @@ def build():
         return (-4.5 * droop - 1.5 * jolt, 4 * droop, -9 * droop + 5 * jolt)
     SLEEPY = .3
 
-    def asleep(t):
-        """6 s loop: fast asleep, head on the chest, two slow deep snoring breaths"""
+    def asleep(t, drift=6.0):
+        """fast asleep, head on the chest, slow deep snoring breaths (the pose every clip starts and
+        ends on)"""
         fr = {}
-        breath(fr, t, 3.0, 1.8, head=head_at(1.0), drift=6.0)
-        feet(fr, t, .3, period=6.0)
+        breath(fr, t, 3.0, 1.8, head=head_at(1.0), drift=drift)
+        feet(fr, t, .3, period=drift)
         show(fr, "face_asleep", 1)
         return fr
 
-    def wake(t):
-        """1.6 s: a snort, the head snaps up, eyes half open (sleepy), a heavy blink; ends sleepy"""
-        fr = {}
-        jolt = math.exp(-((t - .22) / .12) ** 2)
-        up = out_cubic(clamp((t - .12) / .35))
-        droop = 1 - (1 - SLEEPY) * up
-        breath(fr, t, 3.0 - .6 * up, 1.8 - .8 * up, head=head_at(droop, jolt))
-        feet(fr, t, .3 + .7 * up)
-        show(fr, "face_asleep", 1 - clamp((t - .3) / .1) + bump(t, 1.0, 1.3))
-        show(fr, "face_drowsy", clamp((t - .28) / .1))
-        return fr
+    def idle(t):
+        """6 s loop: asleep"""
+        return asleep(t)
 
-    def drowsy(t):
-        """6 s loop: awake but sleepy: heavy lids, slow breaths, long slow blinks and a doze-off
-        nod that he catches"""
+    # idle2: nodding off — he wakes with a snort, sits there with heavy lids, his head sinks, he
+    # catches himself, then drifts off for good. The drowsy face sits under the asleep one the
+    # whole clip, so opening the eyes is only the asleep face fading OUT (never two faces
+    # half-transparent over the start pose). Starts and ends on the asleep pose.
+    I2 = 9.0
+    I2_DROOP = [(0, 1.0), (1.0, 1.0), (1.3, SLEEPY), (3.3, SLEEPY + .05), (4.55, .85), (4.75, SLEEPY),
+                (6.0, SLEEPY + .05), (7.6, 1.0), (I2, 1.0)]
+    # 1 = eyes shut (the asleep face), 0 = heavy lids (the drowsy face); every change is a cut
+    I2_SHUT = [(1.22, 0), (2.05, 1), (2.2, 0), (4.4, 1), (4.7, 0), (5.6, 1), (5.72, 0), (7.15, 1)]
+
+    def shut(t, keys, start=1):
+        v = start
+        for kt, kv in keys:
+            if t >= kt:
+                v = kv
+        return v
+
+    def idle2(t):
         fr = {}
-        nod = bump(t, 3.4, 4.6) ** 1.5
-        catch = math.exp(-((t - 4.55) / .1) ** 2)
-        breath(fr, t, 3.0, 1.2, head=head_at(SLEEPY + .45 * nod, .6 * catch), drift=6.0)
-        feet(fr, t, .7, period=6.0)
+        droop = sa.keyed(t, I2_DROOP, ease)
+        jolt = math.exp(-((t - 1.16) / .1) ** 2) + .7 * math.exp(-((t - 4.68) / .08) ** 2)
+        awake = 1 - clamp((droop - SLEEPY) / (1 - SLEEPY))
+        breath(fr, t, 3.0, 1.8 - .6 * awake, head=head_at(droop, jolt), drift=4.5)
+        feet(fr, t, .3 + .4 * awake, period=4.5)
         show(fr, "face_drowsy", 1)
-        show(fr, "face_asleep", max(bump(t, 1.4, 1.85), clamp((t - 3.6) / .25) * clamp((4.5 - t) / .08)))
+        show(fr, "face_asleep", shut(t, I2_SHUT))
         return fr
 
-    def doze(t):
-        """3 s: lids get heavier, the head sinks, he is asleep; ends on the asleep loop's pose"""
+    # win: he jolts awake, the drawing CUTS to the toast (glass up, laughing, bleary eyes), he waves
+    # the glass and laughs, cuts back to the start pose with heavy lids and dozes off again.
+    # The cuts are one frame and come after the 0.25 s mix from the idle, and every bone is at rest
+    # at both cuts, so the two drawings are never seen half-transparent over each other.
+    W_IN, W_OUT, W_END = .40, 3.0, 4.0
+
+    def win(t):
         fr = {}
-        d = ease(clamp((t - .3) / 2.2))
-        breath(fr, t, 3.0, 1.2 + .6 * d, head=head_at(SLEEPY + (1 - SLEEPY) * d), drift=6.0)
-        feet(fr, t, .7 - .4 * d, period=6.0)
+        if t < W_IN:
+            # asleep -> a snort: the head comes up, eyes still shut
+            up = ease(clamp((t - .1) / (W_IN - .12)))
+            breath(fr, t, 3.0, 1.8 * (1 - up), head=head_at(1.0 - up, math.exp(-((t - .16) / .07) ** 2)))
+            feet(fr, t, .3)
+            show(fr, "face_drowsy", 1)
+            show(fr, "face_asleep", 1)
+            return fr
+        if t < W_OUT:
+            x = t - W_IN
+            D = W_OUT - W_IN
+            for nm in ("toast_body", "toast_head", "toast_arm"):
+                show(fr, nm, 1)
+            show(fr, "face_drowsy", 1)
+            show(fr, "face_asleep", 0)
+            env = ease(clamp(x / .25)) * ease(clamp((D - .05 - x) / .4))
+            laugh = math.sin(TAU * x / .34)
+            fr["b:chest"] = {"scale": (1 + .004 * env * (1 + laugh), 1 + .012 * env * (1 + laugh))}
+            fr["b:head"] = {"rotate": 1.6 * laugh * env, "translate": (0, 2.2 * env * (1 + laugh))}
+            # the glass waved: a slow sway with a little clink on top (the arm drawing turns on its
+            # shoulder; kept small, the body layer under it holds the same arm)
+            fr["b:toast_arm_b"] = {"rotate": env * (-.6 + .9 * math.sin(TAU * x / .9) + .3 * math.sin(TAU * x / .22))}
+            fr["b:arm_r"] = {"rotate": .6 * laugh * env}
+            fr["b:foot_l"] = {"rotate": 2.2 * env * math.sin(TAU * x / .68)}
+            fr["b:foot_r"] = {"rotate": -2.0 * env * math.sin(TAU * x / .68 + 1.9)}
+            return fr
+        # back on the start pose: heavy lids, the head sinks, eyes shut — the idle's pose at the end
+        x = t - W_OUT
+        D = W_END - W_OUT
+        droop = ease(clamp((x - .1) / (D - .3)))
+        breath(fr, t, 3.0, 1.8 * droop, head=head_at(droop))
+        feet(fr, t, .3 * droop)
         show(fr, "face_drowsy", 1)
-        show(fr, "face_asleep", bump(t, .6, 1.0) + clamp((t - 1.5) / .35))
+        show(fr, "face_asleep", 1 if x >= .55 else 0)
         return fr
 
-    def point(t):
-        """replacement animation of the arm only (the body never shifts): rest -> lift -> mid ->
-        point, each drawing dissolving into the next over a few frames; hold the point with a wink;
-        then the same way back down"""
-        fr = {}
-        # the overlays are drawn on the setup pose: the body holds still (the transition into this
-        # clip mixes the breathing out)
-        seq = ["unicorn", "pose_lift", "pose_mid", "pose_point"]
-        up = [.30, .42, .54]          # dissolve centres going up
-        down = [2.05, 2.17, 2.29]     # and going down
-        D = .07                       # dissolve half-width
-        def level(t):
-            """continuous index into seq: 0..3"""
-            x = 0.0
-            for c in up:
-                x += clamp((t - (c - D)) / (2 * D))
-            for c in down:
-                x -= clamp((t - (c - D)) / (2 * D))
-            return x
-        lv = level(t)
-        # each drawing fades in ON TOP of the previous one (which stays opaque under it), so the
-        # body never turns see-through mid-dissolve; a drawing hides once the next is fully in
-        for i, nm in enumerate(seq[1:], 1):
-            a_ = clamp(lv - (i - 1))
-            if lv >= i + 1:
-                a_ = 0.0
-            show(fr, nm, a_)
-        wk = clamp((t - .75) / .08) * clamp((1.85 - t) / .08) if lv > 2.99 else 0.0
-        show(fr, "face_wink", wk)
-        # still sleepy: heavy lids before and after the wink
-        show(fr, "face_drowsy", 1 - wk)
-        return fr
-
-    def toast(t):
-        """2.8 s win: he jolts awake into the toast drawing (glass up, big grin) and laughs: the seat
-        never moves — only the head nods, the glass arm clinks, the chest heaves with the laugh,
-        the boots kick a little; then back to the sleepy pose (the clip after it is 'drowsy')"""
-        fr = {}
-        k = clamp((t - .06) / .1) * clamp((2.62 - t) / .14)
-        for nm in ("toast_body", "toast_head", "toast_arm"):
-            show(fr, nm, k)
-        show(fr, "face_drowsy", 1 - k)
-        env = clamp((t - .12) / .2) * clamp((2.45 - t) / .35)
-        laugh = math.sin(TAU * t / .34)                       # ~3 laughs a second
-        fr["b:chest"] = {"scale": (1 + .004 * env * (1 + laugh), 1 + .012 * env * (1 + laugh))}
-        jolt = math.exp(-((t - .14) / .08) ** 2)
-        fr["b:head"] = {"rotate": (1.6 * laugh * env - 2.2 * jolt), "translate": (0, 2.2 * env * (1 + laugh) + 4 * jolt)}
-        lift = ease(clamp((t - .1) / .3)) * clamp((2.5 - t) / .3)
-        # only the raised drawn arm moves (its own bone); the base mesh's resting arm stays put under it
-        fr["b:toast_arm_b"] = {"rotate": -.8 * lift + .6 * math.sin(TAU * t / .26) * env}
-        fr["b:arm_r"] = {"rotate": .6 * laugh * env}
-        feet(fr, t, 1.0, period=8.0)                        # the same slow sway as at rest
-        return fr
-
-    rig.clip("toast", 2.8, toast)
-    rig.clip("asleep", 6.0, asleep)
-    rig.clip("wake", 1.6, wake)
-    rig.clip("drowsy", 6.0, drowsy)
-    rig.clip("doze", 3.0, doze)
-    rig.clip("point", 2.6, point)
+    rig.clip("idle", 6.0, idle)
+    rig.clip("idle2", I2, idle2)
+    rig.clip("win", W_END, win)
+    step_cuts(rig)
     rig.write(OUT)
 
 
