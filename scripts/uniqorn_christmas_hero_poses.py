@@ -74,6 +74,9 @@ BOOT_R = [(1100, 790), (1200, 780), (1265, 830), (1270, 950), (1220, 1080), (114
 TOAST_ARM = [(95, 80), (338, 80), (338, 318), (312, 430), (300, 560), (330, 690), (210, 760), (85, 700), (75, 450)]
 TOAST_SHOULDER = (250, 640)
 TOAST_HEAD = [(338, 0), (795, 0), (805, 380), (765, 428), (700, 450), (470, 455), (425, 430), (385, 404), (338, 330)]
+# the pointing redraw (src/snout/out/base_point_cut.png, santa_src px): the arm stretched out right
+POINT_ARM = [(735, 360), (930, 330), (1010, 275), (1271, 270), (1271, 490), (1040, 505), (930, 525), (800, 565), (735, 505)]
+POINT_SHOULDER = (790, 455)
 JOINTS = {"root": (640, 1000), "chest": (640, 815), "head": (600, 440), "arm_l": (300, 455),
           "arm_r": (840, 475), "foot_l": (440, 915), "foot_r": (975, 925)}
 FACE_BOX = (415, 160, 845, 455)       # x0, y0, x1, y1 (santa_src px); right edge 790 -> 845 (2026-12-02): the soft
@@ -403,51 +406,67 @@ def build():
     # (2026-12-03) redrawn FROM base_rest (same face, intact glass) and cut out BY HAND by the user
     # (base_toast_v2_cut.png, transparent PNG on the same 1254 frame) — no white-cut here: the
     # automatic one ate the clear glass (its inside is the paper's white) and tore the white cuff
-    toast_rgb, tw = register(SNOUT_OUT / "base_toast_v2.png", ref)
-    cut = np.array(Image.open(SNOUT_OUT / "base_toast_v2_cut.png").convert("RGBA")).astype(np.float32)
-    cut = cv2.resize(cut, (W, H), interpolation=cv2.INTER_AREA)
-    cut_a = cv2.warpAffine(cut[..., 3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=0)
-    cut_rgb = cv2.warpAffine(cut[..., :3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=(255, 255, 255))
-    toast = np.dstack([cut_rgb, cut_a])
-    comp = over(chair, frame(toast))
-    d = ha.changed(comp, comp_base, 28, 2.0)
-    yy, xx = np.mgrid[0:FH, 0:FW]
-    d &= yy < 860                                   # the legs / boots are the same drawing
-    d = ha.components(cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)) > 0, 3000)
-    d = ha.fill_holes(d)
-    m = ha.feather(d, 12, 6.0)
-    # split into parts on their own bones (2026-11-30, user: "the seat stays still, the limbs, the head
-    # and the breathing move"). The upper body is laid FULLY opaque over the base mesh (not only where
-    # the drawing differs): under the raised arm the base mesh still has the old resting glass arm, and
-    # any gap would show it ("broken textures under the arm"). The arm part sits on top of a body
-    # layer that keeps the arm's own pixels, so its small rotation never opens a hole. The legs keep
-    # the diff mask, so the base mesh's boots still show (and sway) there.
     def to_frame_mask(poly, blur):
         f = field(poly, blur)
         return frame(np.dstack([f * 255] * 4))[..., 3] / 255
     yyf = np.mgrid[0:FH, 0:FW][0].astype(np.float32)
     upper = np.clip((s2f((0, 800))[1] - yyf) / 40 + .5, 0, 1)          # 1 above the belt, 0 on the legs
-    w_head = to_frame_mask(TOAST_HEAD, 10)
-    w_arm = to_frame_mask(TOAST_ARM, 8)
-    fig_a = comp[..., 3] / 255
-    # nothing of the redraw below the belt (2026-11-30): its boots sat on the chest bone over the base
-    # mesh's swaying boots and the two overlapped ("the feet break"); the legs are the base mesh only
-    body_a = fig_a * upper * (1 - w_head)                             # arm pixels stay in the body layer
-    parts = (("toast_body", body_a * (1 - upper) + body_a * upper, "chest"),
-             ("toast_head", fig_a * w_head, "head"),
-             ("toast_arm", fig_a * w_arm * upper, "toast_arm_b"))
-    rig.bone("toast_arm_b", "chest", fxy(s2f(TOAST_SHOULDER)))
-    for nm, a_, bone in parts:
-        ov = comp.copy()
-        ov[..., 3] = a_ * 255
-        rig.part(nm, ov, bone, visible=False)
+
+    def pose_overlay(prefix, rgb_path, cut_path, head_poly, arm_poly, shoulder, full=False):
+        """a hand-cut redraw of the start pose as three parts: body (chest bone), head (head bone),
+        the moving arm (its own bone at the shoulder). The upper body is laid FULLY opaque over the
+        base mesh (2026-11-30: under a raised arm the base mesh still has its own resting arm — any
+        gap would show it); the arm part sits on a body layer that keeps the arm's own pixels, so its
+        small rotation never opens a hole; nothing below the belt (the legs are the base mesh only,
+        or the two pairs of boots overlapped)."""
+        _, tw = register(rgb_path, ref)
+        cut = np.array(Image.open(cut_path).convert("RGBA")).astype(np.float32)
+        cut = cv2.resize(cut, (W, H), interpolation=cv2.INTER_AREA)
+        cut_a = cv2.warpAffine(cut[..., 3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=0)
+        cut_rgb = cv2.warpAffine(cut[..., :3], tw, (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderValue=(255, 255, 255))
+        comp = over(chair, frame(np.dstack([cut_rgb, cut_a])))
+        w_head = to_frame_mask(head_poly, 10)
+        w_arm = to_frame_mask(arm_poly, 8)
+        fig_a = comp[..., 3] / 255
+        # full: the WHOLE figure, legs too, and the clip switches the base mesh off meanwhile (the
+        # pointing arm leaves the base's own resting arm uncovered — it showed under the raised arm)
+        up_ = 1.0 if full else upper
+        # arm pixels stay in the body layer; with the base mesh off (full) the head pixels stay too —
+        # two complementary soft masks composited leave the seam part-transparent (a pale smear on
+        # the fur collar) and nothing under them fills it
+        body_a = fig_a * up_ * (1 if full else (1 - w_head))
+        arm_a = fig_a * w_arm * up_
+        if full:
+            # the arm leaves the body layer (its jab never shows a second, still arm under it; the
+            # gap it opens shows the chair and the room — right, the base mesh is off): a hard arm
+            # mask, the hole 3 px inside it and the arm layer 6 px past it, so where the two meet at
+            # the shoulder both are opaque and nothing shows through
+            P = (to_frame_mask(arm_poly, .5) > .5).astype(np.uint8)
+            hole = cv2.GaussianBlur(cv2.erode(P, np.ones((7, 7), np.uint8)).astype(np.float32), (0, 0), 1.0)
+            body_a = body_a * (1 - hole)
+            arm_a = fig_a * cv2.GaussianBlur(cv2.dilate(P, np.ones((13, 13), np.uint8)).astype(np.float32), (0, 0), 1.0)
+        rig.bone(f"{prefix}_arm_b", "chest", fxy(s2f(shoulder)))
+        for nm, a_, bone in ((f"{prefix}_body", body_a, "root_b" if full else "chest"), (f"{prefix}_head", fig_a * w_head, "head"),
+                             (f"{prefix}_arm", arm_a, f"{prefix}_arm_b")):
+            ov = comp.copy()
+            ov[..., 3] = a_ * 255
+            rig.part(nm, ov, bone, visible=False)
+
+    # ---- the toast (win): redrawn FROM base_rest (same face, intact glass) and cut out BY HAND by
+    # the user (2026-12-03; the automatic white cut ate the clear glass and tore the white cuff)
+    pose_overlay("toast", SNOUT_OUT / "base_toast_v2.png", SNOUT_OUT / "base_toast_v2_cut.png", TOAST_HEAD, TOAST_ARM, TOAST_SHOULDER)
+    # ---- point: points at BUY BONUS (2026-12-03): the toast drawing with the other arm stretched out to
+    # the right, a sly look that way; hand cut by the user (base_point_cut.png, RGBA on the 1254 frame)
+    pose_overlay("point", SNOUT_OUT / "base_point_cut.png", SNOUT_OUT / "base_point_cut.png", TOAST_HEAD, POINT_ARM, POINT_SHOULDER,
+                 full=True)
 
     # drawing swaps go through ATTACHMENT timelines, not alpha (2026-12-03): an attachment switches
     # in one frame even while the runtime mixes two clips (alpha would be cross-faded over the
     # 0.25 s mix and show two faces / two arms half-transparent). These slots are opaque; the
     # asleep face is on in the setup pose, the drowsy face is on exactly when it is off, the toast
     # parts off.
-    SWAP = {"face_asleep": True, "face_drowsy": False, "toast_body": False, "toast_head": False, "toast_arm": False}
+    SWAP = {"face_asleep": True, "face_drowsy": False, "toast_body": False, "toast_head": False, "toast_arm": False,
+            "point_body": False, "point_head": False, "point_arm": False, "unicorn": True}
     for nm, on in SWAP.items():
         sl = next(x for x in rig.slots if x["name"] == nm)
         sl["color"] = rig.setup[nm] = "ffffffff"
@@ -574,9 +593,32 @@ def build():
         show(fr, "face_asleep", 1 if x >= .55 else 0)
         return fr
 
+    # point: a snort, CUT to the pointing drawing (the arm stretched out at BUY BONUS, a sly look),
+    # two little jabs of the finger, CUT back, heavy lids, dozes off — ends on the idle's pose
+    P_IN, P_OUT, P_END = .40, 2.6, 3.6
+
+    def point(t, lift=0.0):
+        """lift: extra degrees up for the arm (the phone layout's BUY BONUS sits higher, 2026-12-03)"""
+        fr = {}
+        if t < P_IN or t >= P_OUT:
+            return win(t if t < P_IN else W_OUT + (t - P_OUT))   # the same snort / doze-off as the win
+        x = t - P_IN
+        D = P_OUT - P_IN
+        for nm in ("point_body", "point_head", "point_arm"):
+            show(fr, nm, 1)
+        show(fr, "unicorn", 0)                  # the whole figure is the pointing drawing meanwhile
+        fr["a:face_asleep"] = fr["a:face_drowsy"] = None
+        env = ease(clamp(x / .25)) * ease(clamp((D - .05 - x) / .35))
+        jab = sum(math.exp(-((x - c) / .07) ** 2) for c in (.45, .75, 1.35))
+        up = lift * ease(clamp(x / .2)) * ease(clamp((D - x) / .2))
+        fr["b:point_arm_b"] = {"rotate": up + env * (.3 * math.sin(TAU * x / 1.6)) - 1.1 * jab}
+        # (the head holds still: its layer's soft edge over the fur collar ghosted the fur when it moved)
+        return fr
+
     rig.clip("idle", 6.0, idle)
     rig.clip("idle2", I2, idle2)
     rig.clip("win", W_END, win)
+    rig.clip("point", P_END, point)
     step_cuts(rig)
     rig.write(OUT)
 

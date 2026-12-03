@@ -1,5 +1,5 @@
-hero.png?v=6574b94e
-size:1859,2716
+hero.png?v=6d781475
+size:1859,4136
 filter:Linear,Linear
 pma:true
 chair
@@ -16,3 +16,9 @@ toast_head
 bounds:1121,2014,466,430
 toast_arm
 bounds:1589,2014,270,645
+point_body
+bounds:0,2718,1223,1149
+point_head
+bounds:1225,2718,466,429
+point_arm
+bounds:0,3869,470,267

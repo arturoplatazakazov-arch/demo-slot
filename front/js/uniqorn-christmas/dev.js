@@ -220,7 +220,7 @@
       ] },
       { title: 'Герой', sections: [
         { title: 'Базовый герой (переключает в базу)', items: [
-          ...[['idle', 'idle: спит (луп)'], ['idle2', 'idle2: клюёт носом'], ['win', 'win: тост']]
+          ...[['idle', 'idle: спит (луп)'], ['idle2', 'idle2: клюёт носом'], ['win', 'win: тост'], ['point', 'point: показывает на BUY BONUS']]
             .map(([clip, label]) => ({ label, run: () => heroClip('base', clip) })),
         ] },
         { title: 'Бонусный герой (переключает в бонус)', items: [

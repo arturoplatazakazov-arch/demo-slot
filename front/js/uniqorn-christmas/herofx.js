@@ -2,16 +2,18 @@
 // santa.png (#hero stays as the fallback while the skeleton loads / without WebGL).
 // The client's set (2026-12-03):
 //   base hero  — 'idle' (asleep, loop), 'idle2' (nodding off: wakes with a snort, heavy lids,
-//                drifts off again; played now and then between idle loops), 'win' (the toast);
+//                drifts off again), 'point' (wakes, points at BUY BONUS, dozes off) — one of the
+//                two now and then between idle loops — and 'win' (the toast);
 //   bonus hero — 'idle' (loop), 'win'.
 // slot.js calls UXFX.hero(mood): 'cheer' (a winning cascade step) plays the win.
 // Skeletons: scripts/uniqorn_christmas_hero_poses.py -> spine/hero/,
 //            scripts/uniqorn_christmas_hero_bonus.py -> spine/hero_bonus/.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const VER = '39';
+  const VER = '43';
   const VER_BONUS = '9';
-  const IDLE2_EVERY = [2, 4];   // idle loops between two idle2 (random in this range)
+  const IDLE2_EVERY = [2, 4];   // idle loops between two idle2 / point (random in this range)
+  const POINT_CHANCE = 0.5;
   const stageEl = document.getElementById('stage');
   const heroImg = document.getElementById('hero');
   if (!stageEl || !heroImg) return;
@@ -50,8 +52,15 @@
     if (inst !== baseInst || entry.animation.name !== 'idle') return;
     if (--loopsLeft > 0) return;
     loopsLeft = rnd();
-    inst.play('idle2', false);
+    const clip = isBase() && inst.skeleton.data.findAnimation('point') && Math.random() < POINT_CHANCE ? 'point' : 'idle2';
+    if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
+    inst.play(clip, false);
     inst.queue('idle', true, 0);
+  }
+  // while he points, the hero canvas sits above the BUY BONUS sign (z 6), so the finger touches it
+  // instead of slipping under it; back below once the clip is over
+  function liftFor(entry, on) {
+    if (entry.animation && entry.animation.name === 'point') canvas.style.zIndex = on ? '7' : '';
   }
 
   function syncMode() {
@@ -98,7 +107,11 @@
         this.skeleton.y = -(b.y + b.height / 2) * sc;
       };
       inst.animationState.data.defaultMix = 0.25;
-      inst.animationState.addListener({ complete: onComplete });
+      inst.animationState.addListener({
+        complete: onComplete,
+        start: (e) => liftFor(e, true),
+        end: (e) => liftFor(e, false),
+      });
       stage.addBase(inst);
       inst.play('idle', true);
       // the static picture IS the idle clip's first frame (rendered from this skeleton), so
@@ -120,6 +133,7 @@
   function heroPlay(clip) {
     if (!inst || !inst.skeleton.data.findAnimation(clip)) return false;
     if (clip === 'win' && window.Sound) Sound.playSfx(inst === bonusInst ? 'heroWoohoo' : 'heroWake');
+    if (clip === 'point' && window.Sound) Sound.playSfx('heroPoint');
     const loop = clip === 'idle';
     inst.play(clip, loop);
     if (!loop) inst.queue('idle', true, 0);
