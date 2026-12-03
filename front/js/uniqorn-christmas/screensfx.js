@@ -12,8 +12,10 @@
 //       the gift wrap and should start its intro as the paper tears.
 (function () {
   if (!window.SpineEngine || !window.spine) return;
-  const ROOT = 'img/uniqorn-christmas/screens';
-  const VER = '4';
+  // straight-alpha atlases (palette-compressed, premultiplied by the browser on upload, 2026-12-03);
+  // the old PMA screens/ folder stays for clients with a cached old page
+  const ROOT = 'img/uniqorn-christmas/screens_s';
+  const VER = '5';
   const BOX = {
     desk: { x: -966, y: -470, width: 1932, height: 940 },
     mob: { x: -390, y: -708, width: 780, height: 1416 },
@@ -42,7 +44,7 @@
   function load(kind, v) {
     const key = `${kind}_${v}`;
     if (!cache[key]) {
-      cache[key] = SpineEngine.SpineResource.load(stage.assetManager, `${ROOT}/${key}`, { premultipliedAlpha: true, version: VER })
+      cache[key] = SpineEngine.SpineResource.load(stage.assetManager, `${ROOT}/${key}`, { premultipliedAlpha: true, premultiplyOnUpload: true, version: VER })
         .catch((e) => { delete cache[key]; throw e; });
     }
     return cache[key];
