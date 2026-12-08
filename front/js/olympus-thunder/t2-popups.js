@@ -10,6 +10,9 @@
   const POP = B.pop || 'img/olympus-thunder/tides2/pop/';
   const CL = B.popClouds || 'img/olympus-thunder/tides2/zeus_clouds/';
   const orig = UI.popup;
+  // round 3 (client: "texts only in the chosen fonts"): <body data-pop-font="1"> sets every title in Cinzel Black
+  // instead of the painted titles, and the free-spins intro / +spins / bonus total go through the same storm scene
+  const FONT = B.popFont === '1';
 
   // lvl drives the whole scene: bolts, clouds, flashes, shake, title size, count-up length
   const TIERS = {
@@ -20,6 +23,16 @@
     minor: { lvl: 2, img: 'minor', scale: 0.78, ms: 2200, sound: 'megaWin' },
     major: { lvl: 3, img: 'major', scale: 0.9,  ms: 3000, sound: 'epicWin' },
     grand: { lvl: 4, img: 'grand', scale: 1.06, ms: 4200, sound: 'epicWin' },
+    fs:    { lvl: 2, scale: 0.9,  ms: 0,    sound: 'megaWin' },
+    super: { lvl: 3, scale: 1.0,  ms: 0,    sound: 'epicWin' },
+    more:  { lvl: 1, scale: 0.8,  ms: 0,    sound: 'bigWin' },
+    total: { lvl: 3, scale: 0.92, ms: 3600, sound: 'epicWin' },
+  };
+  // text titles: [line 1 (big), line 2 (small)] — {n} = spins count
+  const TEXT = {
+    big: ['BIG', 'WIN'], mega: ['MEGA', 'WIN'], epic: ['EPIC', 'WIN'],
+    mini: ['MINI', 'JACKPOT'], minor: ['MINOR', 'JACKPOT'], major: ['MAJOR', 'JACKPOT'], grand: ['GRAND', 'JACKPOT'],
+    fs: ['{n}', 'FREE SPINS'], super: ['SUPER', '{n} FREE SPINS'], more: ['{n}', 'FREE SPINS'], total: ['BONUS', 'TOTAL'],
   };
   // corner clouds per level: [corner, sprite, size vw]
   const CLOUDS = [
@@ -36,14 +49,15 @@
     '<div class="t2pop__flash"></div>' +
     '<div class="t2pop__clouds">' + CLOUDS.map(([c, s], i) =>
       `<img class="t2pop__cl t2pop__cl--${c}" data-i="${i}" src="${CL}${s}.webp?v=2" alt="">`).join('') + '</div>' +
-    '<div class="t2pop__stack"><img class="t2pop__title" alt="">' +
-    `<div class="t2pop__cloud"><img src="${CL}c2.webp?v=2" alt=""><span class="t2pop__amount"></span></div></div>` +
+    '<div class="t2pop__stack">' + (FONT ? '<div class="t2pop__title t2pop__title--text"><b></b><i></i></div>' : '<img class="t2pop__title" alt="">') +
+    `<div class="t2pop__cloud"><img src="${CL}c2.webp?v=2" alt=""><span class="t2pop__amount"></span></div><div class="t2pop__sub"></div></div>` +
     '<div class="t2pop__hint">TAP TO CONTINUE</div>';
   document.body.appendChild(root);
   const cv = root.querySelector('.t2pop__fx'), ctx = cv.getContext('2d');
   const title = root.querySelector('.t2pop__title'), amountEl = root.querySelector('.t2pop__amount');
   const flash = root.querySelector('.t2pop__flash');
-  Object.values(TIERS).forEach((t) => { const i = new Image(); i.src = `${POP}${t.img}.webp?v=1`; });
+  const subEl = root.querySelector('.t2pop__sub');
+  if (!FONT) Object.values(TIERS).forEach((t) => { const i = new Image(); i.src = `${POP}${t.img}.webp?v=1`; });
 
   // ---------- lightning (same 3-pass bolt as the Tesla Spins fx) ----------
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -116,12 +130,17 @@
     });
   }
 
-  async function scene(key, amount) {
+  async function scene(key, amount, extra = {}) {
     const t = TIERS[key];
     root.dataset.tier = key; root.dataset.lvl = String(t.lvl);
     root.style.setProperty('--title-k', String(t.scale));
-    title.src = `${POP}${t.img}.webp?v=1`;
+    if (FONT) {
+      const [a, b] = TEXT[key].map((x) => x.replace('{n}', extra.count != null ? extra.count : ''));
+      title.querySelector('b').textContent = a; title.querySelector('i').textContent = b;
+    } else title.src = `${POP}${t.img}.webp?v=1`;
     amountEl.textContent = '';
+    root.classList.toggle('no-amount', amount == null);
+    subEl.textContent = extra.sub || '';
     root.querySelectorAll('.t2pop__cl').forEach((c) => c.classList.toggle('is-used', +c.dataset.i < [0, 2, 4, 4, 6][t.lvl]));
     root.classList.remove('is-in', 'is-out', 'can-close');
     UI.dim(true);
@@ -138,7 +157,7 @@
         root.removeEventListener('click', close); resolve();
       };
       root.addEventListener('click', close);
-      counting.then(() => { ready = true; root.classList.add('can-close'); if (!window.__holdPop) setTimeout(close, 1800 + t.lvl * 400); });
+      counting.then(() => { ready = true; root.classList.add('can-close'); if (!window.__holdPop) setTimeout(close, extra.autoMs || 1800 + t.lvl * 400); });
     });
     // the storm leaves the way it came: clouds back to the corners, bolts stop, title out
     root.classList.add('is-out'); run = null;
@@ -156,6 +175,14 @@
       const m = /MINI|MINOR|MAJOR|GRAND/.exec(opts.sub || '');
       return scene(m ? m[0].toLowerCase() : 'mini', opts.amount);
     }
+    if (FONT && (kind === 'fs' || kind === 'super')) {
+      const more = String(opts.count).startsWith('+');
+      return scene(more ? 'more' : kind, null, { count: opts.count, sub: more ? 'EXTRA SPINS' : (kind === 'super' ? 'AN ORB ON EVERY SPIN' : 'TOTAL MULTIPLIER FROM ×1'), autoMs: opts.autoMs });
+    }
+    if (FONT && kind === 'total') {
+      const m = /×\s*(\d+)/.exec(opts.sub || '');
+      return scene('total', opts.amount, { sub: m ? `FINAL MULTIPLIER ×${m[1]}` : '' });
+    }
     return orig.call(UI, kind, opts);
   };
   addEventListener('resize', () => { if (!root.hidden) resize(); });
@@ -164,12 +191,16 @@
   const box = document.getElementById('demoSwitch');
   if (box) {
     const row = document.createElement('div');
-    row.innerHTML = '<b>Popups</b>' + ['big', 'mega', 'epic', 'mini', 'minor', 'major', 'grand']
+    row.innerHTML = '<b>Popups</b>' + ['big', 'mega', 'epic', 'mini', 'minor', 'major', 'grand'].concat(FONT ? ['fs', 'super', 'more', 'total'] : [])
       .map((k) => `<button type="button" data-pop="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('');
     box.appendChild(row);
     row.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       const k = b.dataset.pop, base = 10000;
+      if (k === 'fs') return UI.popup('fs', { count: 15 });
+      if (k === 'super') return UI.popup('super', { count: 15 });
+      if (k === 'more') return UI.popup('fs', { count: '+5' });
+      if (k === 'total') return UI.popup('total', { amount: 486 * base, sub: 'ИТОГ БОНУСА · МНОЖИТЕЛЬ ×27' });
       const amt = { big: 15, mega: 40, epic: 120, mini: 20, minor: 50, major: 250, grand: 1000 }[k] * base;
       if (k === 'big' || k === 'mega' || k === 'epic') UI.popup(k, { amount: amt });
       else UI.popup('jackpot', { amount: amt, sub: `${k.toUpperCase()} JACKPOT` });

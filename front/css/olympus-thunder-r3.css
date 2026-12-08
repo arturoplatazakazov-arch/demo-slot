@@ -132,3 +132,75 @@ body[data-var="tides2"] .screen[data-mode="fs"] .medallion__value { position: st
   body[data-var="tides2"] .screen[data-mode="fs"] .fs-counter__value, body[data-var="tides2"] .screen[data-mode="fs"] .win-plate__value { font-size: 58px !important; }
   body[data-var="tides2"] .screen[data-mode="fs"] .fs-counter, body[data-var="tides2"] .screen[data-mode="fs"] .win-plate { height: 140px; }
 }
+
+/* ---------- popups (round 3): titles set in Cinzel Black, no painted lettering. Gold for wins, per-tier colour for
+   jackpots (as on the plates), electric blue for the free-spins screens ---------- */
+.t2pop__title--text { height: auto !important; display: flex; flex-direction: column; align-items: center; line-height: .86; text-align: center;
+  --c1: #fff6cf; --c2: #ffd34d; --c3: #b86a00; --edge: #3a1a00; --glow: rgba(255, 200, 80, .55); }
+.t2pop__title--text b, .t2pop__title--text i { font-family: 'Cinzel', serif; font-weight: 900; font-style: normal; letter-spacing: .03em;
+  background: linear-gradient(180deg, var(--c1) 8%, var(--c2) 52%, var(--c3) 96%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 0; paint-order: stroke fill;
+  filter: drop-shadow(0 3px 0 var(--edge)) drop-shadow(0 0 2px var(--edge)) drop-shadow(0 0 2px var(--edge)) drop-shadow(0 0 26px var(--glow)); }
+.t2pop__title--text b { font-size: calc(min(19vh, 13vw) * var(--title-k, 1)); }
+.t2pop__title--text i { font-size: calc(min(7vh, 4.8vw) * var(--title-k, 1)); letter-spacing: .14em; margin-top: .25em; }
+@media (orientation: portrait) {
+  .t2pop__title--text b { font-size: calc(min(13vh, 24vw) * var(--title-k, 1)); }
+  .t2pop__title--text i { font-size: calc(min(5vh, 8.6vw) * var(--title-k, 1)); }
+}
+.t2pop[data-tier="mini"]  .t2pop__title--text { --c1: #eaffef; --c2: #8ff0a8; --c3: #1f8f4a; --edge: #032212; --glow: rgba(120, 255, 160, .5); }
+.t2pop[data-tier="minor"] .t2pop__title--text { --c1: #eef8ff; --c2: #8fd0ff; --c3: #2a6fc0; --edge: #041a33; --glow: rgba(120, 200, 255, .55); }
+.t2pop[data-tier="major"] .t2pop__title--text { --c1: #fbf0ff; --c2: #d9a8ff; --c3: #7a3fc0; --edge: #1c0633; --glow: rgba(200, 140, 255, .55); }
+.t2pop[data-tier="grand"] .t2pop__title--text { --c1: #fff0e8; --c2: #ff5a4a; --c3: #9c0a14; --edge: #2a0004; --glow: rgba(255, 200, 90, .7); }
+.t2pop[data-tier="fs"] .t2pop__title--text, .t2pop[data-tier="super"] .t2pop__title--text, .t2pop[data-tier="more"] .t2pop__title--text {
+  --c1: #ffffff; --c2: #9fe6ff; --c3: #1f7fd0; --edge: #021a30; --glow: rgba(110, 210, 255, .85); }
+.t2pop[data-tier="super"] .t2pop__title--text i { --c2: #ffd34d; --c3: #b86a00; --edge: #3a1a00; }
+.t2pop.no-amount .t2pop__cloud { display: none; }
+.t2pop__sub { margin-top: 1.2vh; font: 900 clamp(16px, 2.6vmin, 30px)/1.1 'Cinzel', serif; letter-spacing: .14em; color: #ffd76a; text-align: center;
+  text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, .8); opacity: 0; }
+.t2pop.is-in .t2pop__sub:not(:empty) { animation: t2pop-cloud .6s ease .5s forwards; }
+.t2pop.is-out .t2pop__sub { opacity: 0; }
+@media (orientation: portrait) { .t2pop__sub { font-size: 5vw; } }
+/* bonus total: the final multiplier is a headline of its own under the amount */
+.t2pop[data-tier="total"] .t2pop__sub { margin-top: .4vh; font-size: clamp(26px, 5.4vmin, 64px); color: #fff;
+  text-shadow: 0 0 6px #bdf0ff, 0 0 22px rgba(90, 200, 255, .9), 0 3px 0 #062030; }
+@media (orientation: portrait) { .t2pop[data-tier="total"] .t2pop__sub { font-size: 8.4vw; } }
+
+/* ---------- orb (round 3): code-drawn plasma ball in a gold bolt cage (scripts/olympus_r3_orb.py), 3 tiers by value ---------- */
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t1.svg?v=1"); }
+body[data-var="tides2"] .cell[data-code="orb_6"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_8"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_10"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_12"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_15"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_20"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_25"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t2.svg?v=1"); }
+body[data-var="tides2"] .cell[data-code="orb_50"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_100"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t3.svg?v=1"); }
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__num { -webkit-text-stroke-color: #06205a !important; text-shadow: 0 0 14px rgba(120, 220, 255, .95), 0 4px 0 #041640 !important; }
+body[data-var="tides2"] .cell[data-code="orb_50"] .cell__num, body[data-var="tides2"] .cell[data-code="orb_100"] .cell__num { -webkit-text-stroke-color: #2a0a6a !important; color: #fff !important; }
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { scale: 1.32 !important; }
+
+/* ---------- jackpot wheel (round 3): 8 sectors, code-drawn layers, titles in Cinzel ---------- */
+.wheel-scene__title--text { font: 900 min(13vh, 15vw)/1 'Cinzel', serif; letter-spacing: .04em; max-height: none; width: auto;
+  background: linear-gradient(180deg, #fff6cf 8%, #ffd34d 52%, #b86a00 96%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #3a1a00) drop-shadow(0 0 2px #3a1a00) drop-shadow(0 0 26px rgba(255, 200, 80, .55)); }
+.wheel__disc img { filter: none; }
+.wheel__rim, .wheel__hub { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wheel__rim { filter: drop-shadow(0 20px 40px rgba(0, 0, 0, .7)); z-index: 1; }
+.wheel__hub { inset: 34%; width: 32%; height: 32%; z-index: 1; }
+.wheel__pointer { top: -7%; width: 13%; z-index: 3; }
+.wheel__label span { display: flex; flex-direction: column; align-items: center; gap: .15em; line-height: 1; }
+.wheel__label b { font: 900 clamp(14px, 3.4vmin, 34px)/1 'Cinzel', serif; letter-spacing: .04em; color: #fff; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0, 0, 0, .9); }
+.wheel__label i { font: 900 clamp(12px, 2.6vmin, 26px)/1 'Arial Black', Arial, sans-serif; font-style: normal; color: #fff; text-shadow: 0 2px 0 #000; }
+.wheel__label[data-tier="grand"] b { color: #fff3c4; font-size: clamp(16px, 4vmin, 40px); }
+.wheel__label[data-tier="grand"] b, .wheel__label[data-tier="grand"] i { text-shadow: 0 2px 0 #5a2a00, 0 0 10px rgba(90, 40, 0, .9); }
+.wheel__label.is-win span { animation: bump 500ms ease-in-out 4; }
+.wheel__label.is-win b, .wheel__label.is-win i { color: #fff6a8; }
+.wheel__hub { inset: 0; width: 100%; height: 100%; }
+@media (orientation: portrait) {
+  .wheel { width: 88vw; }
+  .wheel__label b { font-size: 4.4vw; } .wheel__label[data-tier="grand"] b { font-size: 5vw; } .wheel__label i { font-size: 3.6vw; }
+}
+
+/* ---------- SCATTER (round 3): the painted word is gone from the art (scripts/olympus_r3_scatter_clean.py);
+   the word is set in Cinzel Black on a plate, big enough to read on a phone ---------- */
+body[data-var="tides2"] .cell[data-code="scatter"]::after {
+  display: block; content: 'SCATTER'; position: absolute; left: 50%; bottom: -2%; transform: translateX(-50%);
+  padding: 5px 12px 4px; border-radius: 10px; white-space: nowrap; z-index: 2;
+  font: 900 30px/1 'Cinzel', serif; letter-spacing: .02em; color: #fff3c4;
+  background: linear-gradient(180deg, #1b5f8c, #0a2b4a); border: 3px solid #e9bf55;
+  box-shadow: 0 0 0 2px #2a1400, 0 0 16px rgba(120, 220, 255, .75); text-shadow: 0 2px 0 #2a1400;
+}
