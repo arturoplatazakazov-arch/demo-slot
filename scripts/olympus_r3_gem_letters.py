@@ -1,6 +1,6 @@
 """Round 3 lows, client pass 2026-12-14: gem-coloured Greek capitals like 2.2 but with far less detail — a smooth
 face and ONE chiselled bevel lit from the top-left (a few big planes instead of many small facets), gold rim.
-Γ is replaced by Ψ. Drawn from a font, no generation.   olympus_r3_gem_letters.py OUT_DIR"""
+Γ is replaced by Σ (all lows share one cap height). Drawn from a font, no generation.   olympus_r3_gem_letters.py OUT_DIR"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -13,7 +13,7 @@ S = 320
 # code -> (glyph, light, mid, dark)
 LOWS = {"citrine": ("Α", (255, 226, 120), (240, 168, 24), (150, 84, 0)),
         "emerald": ("Β", (150, 240, 150), (34, 160, 60), (8, 76, 30)),
-        "ruby": ("Ψ", (255, 150, 190), (214, 36, 100), (110, 6, 46)),
+        "ruby": ("Σ", (255, 150, 190), (214, 36, 100), (110, 6, 46)),
         "amethyst": ("Δ", (255, 255, 255), (206, 214, 228), (120, 132, 156)),
         "sapphire": ("Ω", (150, 210, 255), (30, 110, 220), (8, 40, 120))}
 LIGHT = np.array([-.55, -.83])          # from the top-left
@@ -24,7 +24,7 @@ def glyph_mask(ch):
     m = Image.new("L", (S * 2, S * 2)); ImageDraw.Draw(m).text((S, S), ch, font=f, fill=255, anchor="mm")
     m = m.filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(1.5))   # chunkier, like the 2.2 letters
     m = m.crop(m.getbbox())
-    k = min(S * .84 / m.size[0], S * .72 / m.size[1])
+    k = min(S * .9 / m.size[0], S * .66 / m.size[1])
     m = m.resize((round(m.size[0] * k), round(m.size[1] * k)), Image.LANCZOS)
     c = Image.new("L", (S, S)); c.paste(m, ((S - m.size[0]) // 2, (S - m.size[1]) // 2))
     return c
