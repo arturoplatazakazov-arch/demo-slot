@@ -133,7 +133,7 @@ assets("Зевс и облака", [("zeus", img(T3 / "hero.webp"), "Зевс")]
 HIGH, LOW = ["helmet", "lyre", "amphora", "wreath"], ["citrine", "emerald", "ruby", "amethyst", "sapphire"]
 assets("Высокие и спецсимволы", [(f"sym_{n}", img(SYM / f"{n}.webp"), n) for n in HIGH + ["eagle", "scatter"]] +
        [("sym_scatter_label", layer("solid_desk_base", next(l["name"] for l in json.loads((LAY / "solid_desk_base/layers.json").read_text())["layers"] if l["name"].endswith("_scatter"))), "scatter + надпись шрифтом")])
-assets("Сфера · 3 уровня по номиналу", [(f"orb_t{t}", img(RAS / f"orb_t{t}.png"), c) for t, c in ((1, "×2–×5"), (2, "×6–×25"), (3, "×50–×100"))])
+assets("Сфера · 3 уровня по номиналу", [(f"orb_t{t}", img(D / f"symbols/orb_t{t}.webp"), c) for t, c in ((1, "×2–×5"), (2, "×6–×25"), (3, "×50–×100"))])
 assets("Низкие · буквы-самоцветы", [(f"sym_{n}", img(SYM / f"{n}.webp"), n) for n in LOW])
 assets("Низкие · приглушённые буквы (запасной вариант)", [(f"sym_{n}_muted", img(D / f"symbols/{n}.webp"), n) for n in LOW])
 assets("Плашки джекпотов · деск", [(f"jp_{t}_desk", layer("solid_desk_base", f"jackpot_{t}"), t.upper()) for t in ("grand", "major", "minor", "mini")])

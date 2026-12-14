@@ -166,9 +166,9 @@ body[data-var="tides2"] .screen[data-mode="fs"] .medallion__value { position: st
 @media (orientation: portrait) { .t2pop[data-tier="total"] .t2pop__sub { font-size: 8.4vw; } }
 
 /* ---------- orb (round 3): code-drawn plasma ball in a gold bolt cage (scripts/olympus_r3_orb.py), 3 tiers by value ---------- */
-body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t1.svg?v=2"); }
-body[data-var="tides2"] .cell[data-code="orb_6"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_8"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_10"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_12"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_15"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_20"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_25"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t2.svg?v=2"); }
-body[data-var="tides2"] .cell[data-code="orb_50"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_100"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t3.svg?v=2"); }
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t1.webp?v=3"); }
+body[data-var="tides2"] .cell[data-code="orb_6"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_8"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_10"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_12"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_15"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_20"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_25"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t2.webp?v=3"); }
+body[data-var="tides2"] .cell[data-code="orb_50"] .cell__img, body[data-var="tides2"] .cell[data-code="orb_100"] .cell__img { content: url("../img/olympus-thunder/r3/symbols/orb_t3.webp?v=3"); }
 body[data-var="tides2"] .cell[data-code^="orb_"] .cell__num { -webkit-text-stroke-color: #06205a !important; text-shadow: 0 0 14px rgba(120, 220, 255, .95), 0 4px 0 #041640 !important; }
 body[data-var="tides2"] .cell[data-code="orb_50"] .cell__num, body[data-var="tides2"] .cell[data-code="orb_100"] .cell__num { -webkit-text-stroke-color: #2a0a6a !important; color: #fff !important; }
 body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { scale: 1.32 !important; }
@@ -205,5 +205,6 @@ body[data-var="tides2"] .cell[data-code="scatter"]::after {
   box-shadow: 0 0 0 2px #2a1400, 0 0 16px rgba(120, 220, 255, .75); text-shadow: 0 2px 0 #2a1400;
 }
 /* orb v2: the ball from Zeus's hand in a gold sceptre cup; the value sits on the ball (above the cell centre) */
-body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { scale: 1.42 !important; }
-body[data-var="tides2"] .cell[data-code^="orb_"] .cell__num { top: 38%; }
+/* orb v3 (2026-12-14): generated in ChatGPT from Zeus's own ball, cut by scripts/olympus_r3_orb_cut.py */
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { scale: 1.08 !important; }
+body[data-var="tides2"] .cell[data-code^="orb_"] .cell__num { top: 44%; }
