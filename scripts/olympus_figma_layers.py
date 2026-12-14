@@ -4,7 +4,8 @@ Every visual part of a live page state is captured on its own by Chrome itself (
 visibility:hidden, transparent background) at its exact place, so the board in Figma looks exactly
 like the build: CSS gradients, gradient text, filters, glows and blend all come out as rendered.
 
-    python scripts/olympus_figma_layers.py VARIANT OUT_DIR [BASE_URL]      (VARIANT = tides2 | tides3)
+    python scripts/olympus_figma_layers.py VARIANT OUT_DIR [BASE_URL]      (VARIANT = tides2 | tides3 | r3)
+r3 (round 3): Solid only, logo 1 only, + free-spins intro / total popups, the jackpot wheel, the Buy Bonus slot.
 
 States: {glass, solid} x {desk, mob} x {base, fs}, popups (glass) x {desk, mob} x 7, logos x 3.
 Output: OUT_DIR/<state>/NN_<layer>.png + layers.json  (built into one SVG by olympus_figma_board.py)
@@ -28,13 +29,18 @@ GRID = [["helmet", "ruby", "lyre", "emerald", "amphora", "sapphire"],
 FINISH = """document.getAnimations().forEach(a => { try { const it = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming().iterations : 1;
   if (it !== Infinity) a.finish(); else { a.currentTime = 0; a.pause(); } } catch (e) {} });"""
 COMMON = f"""
-document.querySelectorAll('.dt-root,.demo-switch,.to-catalog-btn').forEach(e => e.remove());
+document.querySelectorAll('.dt-root,.demo-switch,.to-catalog-btn,#access-gate').forEach(e => e.remove());
 await Board.dropOut(); await Board.dropIn({json.dumps(GRID)}, () => {{}});
 await new Promise(r => setTimeout(r, 600));
 """
 FS = """OTGame.setMode('fs'); OTGame.setTotalMult(12); document.getElementById('fsLeft').textContent = '12';
 OTGame.plate.set(125000, 'ВЫИГРЫШ БОНУСА'); await new Promise(r => setTimeout(r, 1600));"""
 def POP(k):
+    if k in ('fs', 'super', 'more', 'total'):
+        call = {'fs': "UI.popup('fs', { count: 15 })", 'super': "UI.popup('super', { count: 15 })", 'more': "UI.popup('fs', { count: '+5' })",
+                'total': "UI.popup('total', { amount: 4860000, sub: 'ИТОГ БОНУСА · МНОЖИТЕЛЬ ×27' })"}[k]
+        return f"""window.__holdPop = true; {call};
+await new Promise(r => setTimeout(r, 2600)); T2Pop.still();"""
     call = f"UI.popup('{k}', {{ amount: {dict(big=150000, mega=400000, epic=1200000)[k]} }})" if k in ('big', 'mega', 'epic') else \
         f"UI.popup('jackpot', {{ amount: {dict(mini=200000, minor=500000, major=2500000, grand=10000000)[k]}, sub: '{k.upper()} JACKPOT' }})"
     return f"""window.__holdPop = true; {call};
@@ -42,16 +48,21 @@ await new Promise(r => setTimeout(r, 1300)); document.querySelector('.t2pop').cl
 await new Promise(r => setTimeout(r, 1500)); T2Pop.still();"""
 
 # (name, view, query, setup)
+R3 = VAR == 'r3'
+WHEEL = """UI.buildWheel(null, { mini: 20, minor: 50, major: 250, grand: 1000 }); UI.dim(true);
+document.getElementById('wheelScene').hidden = false; await new Promise(r => setTimeout(r, 900));"""
 STATES = []
-for under in ('glass', 'solid'):
+for under in (('solid',) if R3 else ('glass', 'solid')):
     for view in VIEWS:
         STATES.append((f'{under}_{view}_base', view, f'under={under}', ''))
         STATES.append((f'{under}_{view}_fs', view, f'under={under}', FS))
+PU = 'solid' if R3 else 'glass'
 for view in VIEWS:
-    for k in ('big', 'mega', 'epic', 'mini', 'minor', 'major', 'grand'):
-        STATES.append((f'pop_{view}_{k}', view, 'under=glass', POP(k)))
-for t in (1, 2, 3):
-    STATES.append((f'logo_{t}', 'desk', f'under=glass&title={t}', ''))
+    for k in ('big', 'mega', 'epic', 'mini', 'minor', 'major', 'grand') + (('fs', 'super', 'more', 'total') if R3 else ()):
+        STATES.append((f'pop_{view}_{k}', view, f'under={PU}', POP(k)))
+    if R3: STATES.append((f'wheel_{view}', view, f'under={PU}', WHEEL))
+for t in ((1,) if R3 else (1, 2, 3)):
+    STATES.append((f'logo_{t}', 'desk', f'under={PU}&title={t}', ''))
 
 # name, selector(s) — bottom to top (stacking order of the page)
 COLLECT = r"""
@@ -59,6 +70,7 @@ COLLECT = r"""
   const q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)];
   const mode = document.getElementById('screen').dataset.mode;
   const pop = !document.querySelector('.t2pop').hidden;
+  const wheel = !document.getElementById('wheelScene').hidden;
   const logoOnly = location.search.includes('logo=1');
   const L = [];
   const vis = (el) => { if (!el) return false; const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
@@ -78,7 +90,19 @@ COLLECT = r"""
     add('popup_title', q('.t2pop__title'));
     add('popup_amount_cloud', q('.t2pop__cloud img'));
     add('popup_amount', q('.t2pop__amount'));
+    add('popup_subtitle', q('.t2pop__sub'));
     add('popup_hint', q('.t2pop__hint'));
+    return L;
+  }
+  if (wheel) {
+    add('screen_under_wheel', [q('#screen'), q('#v3Bar')]);
+    add('dim', q('#screenDim'));
+    add('wheel_title', q('.wheel-scene__title'));
+    add('wheel_disc', q('#wheelDisc img'));
+    qa('.wheel__label').forEach((l, i) => add(`wheel_label_${i + 1}_${l.dataset.tier}`, l.querySelector('span')));
+    add('wheel_rim', q('.wheel__rim'));
+    add('wheel_hub', q('.wheel__hub'));
+    add('wheel_pointer', q('.wheel__pointer'));
     return L;
   }
   add(mode === 'fs' ? 'background_bonus' : 'background', q(mode === 'fs' ? '#skyFs' : '#skyBase'));
@@ -94,6 +118,7 @@ COLLECT = r"""
   add('win_plate', q('#winPlate'));
   add('multiplier', q('#medallion'));
   add('logo', q('#logo'));
+  add('buy_bonus_slot', q('#buySlot'));
   add('ui_bar_bg', q('#v3Bar'), [q('.v3-row'), q('.v3-readout')]);
   add('btn_menu', q('.v3-menu'));
   add('btn_auto', q('#v3AutoBtn'));
