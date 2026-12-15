@@ -208,3 +208,13 @@ body[data-var="tides2"] .cell[data-code="scatter"]::after {
 /* orb v3 (2026-12-14): generated in ChatGPT from Zeus's own ball, cut by scripts/olympus_r3_orb_cut.py */
 body[data-var="tides2"] .cell[data-code^="orb_"] .cell__img { scale: 1.08 !important; }
 body[data-var="tides2"] .cell[data-code^="orb_"] .cell__num { top: 44%; }
+
+/* client 2026-12-15: desktop slot a little lower, more air around the logo (from the top and from the slot) */
+@media (orientation: landscape) {
+  body[data-var="tides2"] .board { top: 150px; }
+  body[data-var="tides2"] .logo { top: 18px; font-size: 68px; }
+  body[data-var="tides2"] .screen[data-mode="fs"] .medallion { top: 20px; }
+  body[data-var="tides2"] .jackpots { top: 150px; }
+  body[data-var="tides2"] .screen[data-mode="fs"] .fs-counter { top: 610px; }
+  body[data-var="tides2"] .screen[data-mode="fs"] .win-plate { top: 740px; }
+}

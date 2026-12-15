@@ -40,7 +40,9 @@ async def main():
                 if await ev(ws, "document.querySelectorAll('.board__grid img').length >= 30"): break
                 await asyncio.sleep(0.5)
             await asyncio.sleep(2.5)
-            if JS: await ev(ws, f"(async () => {{ {JS} }})()")
+            if JS:
+                rv = await ev(ws, f"(async () => {{ {JS} }})()")
+                if rv is not None: print(rv)
             await asyncio.sleep(1.0)
             shot = await cdp(ws, 'Page.captureScreenshot', {'format': 'png'})
             open(OUT, 'wb').write(base64.b64decode(shot['data']))
