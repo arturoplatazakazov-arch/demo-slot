@@ -1,0 +1,12 @@
+animation.png?v=e80cfa51
+size:1024,400
+filter:Linear,Linear
+pma:true
+tile
+bounds:0,0,480,381
+halo
+bounds:482,0,200,200
+sil
+bounds:684,0,141,115
+dot
+bounds:847,0,45,45
