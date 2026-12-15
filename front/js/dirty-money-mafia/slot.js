@@ -543,11 +543,16 @@ function playMultiLineWinSequence(groups, allWinInfos) {
   // Phase -1 plays every winning cell together, then the groups cycle one at a
   // time so overlapping paylines can be told apart.
   let groupIndex = -1;
+  // WIN_Line rings once per line on the first lap only — the cycle repeats
+  // until the next spin and would otherwise chime forever.
+  let lapsDone = 0;
   const step = () => {
     const activeInfos = groupIndex === -1 ? allWinInfos : groups[groupIndex];
+    if (groupIndex >= 0 && lapsDone === 0) Sound.playSfx('lineWin');
     playPhaseOnce(activeInfos).then(() => {
       multiLineSequenceTimeout = setTimeout(() => {
         multiLineSequenceTimeout = null;
+        if (groupIndex === groups.length - 1) lapsDone += 1;
         groupIndex = (groupIndex + 1) % groups.length;
         step();
       }, WIN_LOOP_PAUSE_MS);
@@ -577,6 +582,10 @@ function playWinCells(winningCells, lineWins, countWins) {
   for (const info of cellInfos) {
     if (info) setCellDimmed(info, allWinInfos.length > 0 && !winSet.has(info));
   }
+
+  // The character/suit accent of the best-paying line (wild has its own cue).
+  const best = (lineWins || []).reduce((a, w) => (!a || Number(w.amount) > Number(a.amount) ? w : a), null);
+  if (best && best.symbol) Sound.playSfx(`sym_${best.symbol}`);
 
   const groups = buildWinGroups(lineWins, countWins);
   if (groups.length > 1) {
@@ -636,7 +645,10 @@ function getReelSpin() {
       makeCell: (code) => createCellNode(code).cell,
       loopFiller: randomSymbolCode,
       codes: SYMBOL_CODES,
-      onReelStop: (col, isLast) => Sound.playSfx(isLast ? 'finalReelStop' : 'reelStop'),
+      onReelStop: (col, isLast) => {
+        if (isLast) Sound.stopSfx('reelLoop', 120);
+        Sound.playSfx(isLast ? 'finalReelStop' : 'reelStop');
+      },
     });
   }
   return reelSpin;
@@ -644,8 +656,11 @@ function getReelSpin() {
 // Built on load so the blurred twins are already decoded by the first spin.
 window.addEventListener('load', () => getReelSpin());
 
-function startReelLoop() {
-  Sound.playSfx('spinStart');
+// `silent` — a bought spin: the purchase plays its own buyStart cue instead of
+// the SPIN press.
+function startReelLoop({ silent = false } = {}) {
+  if (!silent) Sound.playSfx('spinStart');
+  Sound.playSfx('reelLoop');
   reelsBusy = true;
   teardownCellInstances();
   getReelSpin().startLoop();
@@ -654,6 +669,7 @@ function startReelLoop() {
 function stopReelLoop() {
   // Error path (see runSpin's catch): the resting cells go back in place.
   reelsBusy = false;
+  Sound.stopSfx('reelLoop', 120);
   getReelSpin().stopLoop();
 }
 
@@ -670,7 +686,24 @@ function landReel(colIndex, finalCodes, extraFigures = 0, isAnticipating = false
     });
 }
 
+// Per-spin landing state for the landing cues (reset by landReelsInner):
+// scatters so far (SCATTER_1/2/3 climb) and the columns whose wild grows
+// (those get WILD_Expand/Walk instead of the plain landing cue).
+const spinLanding = { scatters: 0, growCols: new Set() };
+
+function playLandingSounds(col, finalCodes) {
+  for (const code of finalCodes) {
+    if (code === 'scatter') {
+      spinLanding.scatters += 1;
+      Sound.playSfx(`scatter${Math.min(3, spinLanding.scatters)}`);
+    }
+  }
+  if (finalCodes.includes('wof')) Sound.playSfx('wofLand');
+  if (finalCodes.includes('wild') && !spinLanding.growCols.has(col)) Sound.playSfx('wildLand');
+}
+
 function settleColumnCells(cellEls, col, finalCodes) {
+  playLandingSounds(col, finalCodes);
   const tasks = [];
   for (let row = 0; row < GRID_ROWS; row++) {
     const code = finalCodes[row];
@@ -751,7 +784,7 @@ function fadeCellsToTransparent(infos, durationMs) {
 // Sequence: `move` (the expansion, once) -> `win-big` looped if the reel is part
 // of a winning combination, otherwise hold on move's final (grown) pose — this
 // export ships no separate idle_big.
-async function revealExpandedWild(col, { win = false } = {}) {
+async function revealExpandedWild(col, { win = false, sound = 'wildGrow' } = {}) {
   const { stripEl } = reelCols[col];
   // The frame's actual opening, not .reel__grid-inner (the bare 3-row block):
   // the wild should reach the golden border top and bottom, same as the other
@@ -779,7 +812,7 @@ async function revealExpandedWild(col, { win = false } = {}) {
   const fadeInfos = [0, 1, 2].map((row) => cellInfos[row * GRID_COLS + col]).filter(Boolean);
   const fadeDone = fadeCellsToTransparent(fadeInfos, 450);
 
-  Sound.playSfx('wildGrow');
+  Sound.playSfx(sound);
   await withTimeout(
     new Promise((res) => {
       overlay.play('move', false);
@@ -798,8 +831,8 @@ async function revealExpandedWild(col, { win = false } = {}) {
 }
 
 function celebrateExpandedWild(col, wildEvents, winningCols) {
-  const grew = wildEvents.some((e) => e.reel === col && (e.event === 'expanded' || e.event === 'walked'));
-  if (grew) return revealExpandedWild(col, { win: winningCols.has(col) });
+  const ev = wildEvents.find((e) => e.reel === col && (e.event === 'expanded' || e.event === 'walked'));
+  if (ev) return revealExpandedWild(col, { win: winningCols.has(col), sound: ev.event === 'walked' ? 'wildWalk' : 'wildGrow' });
   return Promise.resolve(null);
 }
 
@@ -856,6 +889,10 @@ async function landReels(grid, anticipationColumns = [], wildEvents = [], lineWi
 async function landReelsInner(grid, anticipationColumns, wildEvents, lineWins, countWins) {
   teardownCellInstances();
   const winningCols = winningColumnSet(lineWins, countWins);
+  spinLanding.scatters = 0;
+  spinLanding.growCols = new Set(
+    wildEvents.filter((e) => e.event === 'expanded' || e.event === 'walked').map((e) => e.reel),
+  );
 
   const firstAnticipationCol = anticipationColumns.length > 0 ? Math.min(...anticipationColumns) : GRID_COLS;
   const anticipationSet = new Set(anticipationColumns);
@@ -885,6 +922,7 @@ async function landReelsInner(grid, anticipationColumns, wildEvents, lineWins, c
     await settleColumnCells(cellEls, col, finalCodes);
     await celebrateExpandedWild(col, wildEvents, winningCols);
   }
+  Sound.stopSfx('anticipation', 250);
 }
 
 // --- Screen dim / free spins mode -------------------------------------------
@@ -991,6 +1029,7 @@ function setFreeSpinsMode(active, amount = 0) {
   if (currentMode() === next) return Promise.resolve();
 
   Sound.playMusic(next === 'freespins' ? 'bonus' : 'base');
+  Sound.playSfx(next === 'freespins' ? 'bonusEnter' : 'bonusExit');
 
   // Entering the bonus gets the full intro moment (blackout + popup + reveal);
   // leaving it keeps the plain opaque dim swap.
@@ -1027,6 +1066,7 @@ const WOF_PRIZE_HOLD_MS = 2200;
 async function celebrateWheelTrigger() {
   const triggers = cellInfos.filter((info) => info && info.symbol === 'wof');
   if (triggers.length === 0) return;
+  Sound.playSfx('wofTransition');
   const winSet = new Set(triggers);
   for (const info of cellInfos) {
     if (info) setCellDimmed(info, !winSet.has(info));
@@ -1076,7 +1116,8 @@ function playWheelOfFortune(wheel) {
   popup.hidden = false;
   void popup.offsetHeight;
   popup.classList.add('is-open');
-  Sound.playSfx('popupOpen');
+  Sound.playSfx('wofOpen');
+  Sound.playMusic('wheel');
 
   return new Promise((resolve) => {
     const start = () => {
@@ -1102,11 +1143,18 @@ function playWheelOfFortune(wheel) {
         prizeEl.hidden = false;
         void prizeEl.offsetHeight;
         prizeEl.classList.add('is-visible');
-        Sound.playSfx(wheel.prize_type === 'free_spins' ? 'bigWin' : 'smallWin');
+        Sound.stopSfx('wheelSpin', 150);
+        Sound.playSfx('wheelStop');
+        Sound.playSfx(wheel.prize_type === 'free_spins' ? 'wofPrizeFs' : 'wofPrizeMult');
 
         await wait(WOF_PRIZE_HOLD_MS);
         popup.classList.remove('is-open');
         Sound.playSfx('popupClose');
+        // Back to the mode's music — unless the prize is the bonus, whose
+        // entry (setFreeSpinsMode) switches to the bonus track itself.
+        if (!(wheel.prize_type === 'free_spins' && currentMode() !== 'freespins')) {
+          Sound.playMusic(currentMode() === 'freespins' ? 'bonus' : 'base');
+        }
         await wait(DIM_TRANSITION_MS);
         popup.hidden = true;
         resolve();
@@ -1165,13 +1213,18 @@ function stopPopupAmountTracking() {
 // has FULLY played out, so a caller can sequence work after it. `ownDim` lets a
 // caller that already owns the screen dim (the bonus intro) borrow the popup
 // without it pushing/popping its own.
+// Popups that come with their own cue (win tiers, free spins) — the generic
+// popup open/close would only muddy the fanfare.
+const POPUPS_WITH_OWN_SOUND = new Set(['bigWin', 'megaWin', 'epicWin', 'bonusSpinsWin', 'bonusSpinsTotalWin']);
+
 function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaque = false } = {}) {
   const folder = POPUP_FOLDERS[key];
   if (!folder) return Promise.resolve();
+  const uiSound = !POPUPS_WITH_OWN_SOUND.has(key);
 
   return new Promise((resolve) => {
     (async () => {
-      Sound.playSfx('popupOpen');
+      if (uiSound) Sound.playSfx('popupOpen');
       if (ownDim) {
         pushScreenDim(opaque);
         await wait(DIM_TRANSITION_MS);
@@ -1196,7 +1249,7 @@ function playPopupSequence(key, amount = 0, holdMs = 2500, { ownDim = true, opaq
         instance.onSettle = null;
         instance.play('idle', true);
         setTimeout(() => {
-          Sound.playSfx('popupClose');
+          if (uiSound) Sound.playSfx('popupClose');
           instance.play('end', false);
           instance.onSettle = () => {
             instance.onSettle = null;
@@ -1382,7 +1435,7 @@ function showBuyBonusDialog({ cost, spins, betNote = '', affordable = true }) {
     function answer(confirmed) {
       if (answered) return;
       answered = true;
-      Sound.playSfx(confirmed ? 'click' : 'popupClose');
+      Sound.playSfx(confirmed ? 'buyConfirm' : 'buyCancel');
       if (raf) cancelAnimationFrame(raf);
       raf = null;
       if (layer) { layer.remove(); layer = null; }
@@ -1399,7 +1452,7 @@ function showBuyBonusDialog({ cost, spins, betNote = '', affordable = true }) {
     document.addEventListener('keydown', onKey);
 
     (async () => {
-      Sound.playSfx('popupOpen');
+      Sound.playSfx(affordable ? 'buyOpen' : 'error');
       document.body.classList.add('is-buy-dialog'); // CSS: lifts DOM art that sits over the canvas
       pushScreenDim(false);
       dimmed = true;
@@ -1697,6 +1750,7 @@ function showBonusScreen(spins) {
   const el = document.getElementById('fscreenCount');
   const canvasEl = document.getElementById('spineCanvas');
   const total = Math.max(0, Number(spins) || 0);
+  Sound.playSfx('fsIntro');
   if (!el) return showSpineScreen('bonus', { bgMode: 'freespins', autoCloseMs: BONUS_SCREEN_AUTOCLOSE_MS });
   el.textContent = '0';
   el.style.opacity = '0';

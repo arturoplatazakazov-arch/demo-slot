@@ -19,7 +19,12 @@ const gameState = {
   freeSpinsTrigger: null,
 };
 
-const WIN_TIER_SOUNDS = { bigWin: 'bigWin', epicWin: 'epicWin', megaWin: 'megaWin' };
+// Popup type -> its cue. bonusSpinsWin only reaches here as a re-trigger inside
+// the bonus (the entry's one is shown by the intro transition).
+const WIN_TIER_SOUNDS = {
+  bigWin: 'bigWin', epicWin: 'epicWin', megaWin: 'megaWin',
+  bonusSpinsWin: 'fsRetrigger', bonusSpinsTotalWin: 'fsTotalWin',
+};
 
 function formatNumber(n) {
   return Number(n).toLocaleString('en-US');
@@ -36,16 +41,19 @@ function renderBalance() {
 }
 
 function setupBetStepper() {
-  document.querySelector('[data-action="bet-minus"]').addEventListener('click', () => {
-    if (gameState.isSpinning || gameState.freeSpinsRemaining > 0) return;
-    gameState.betIndex = Math.max(0, gameState.betIndex - 1);
+  // Locked (spin/bonus) or already at the end of the range -> the error cue.
+  const step = (delta) => {
+    const next = Math.max(0, Math.min(gameState.betSteps.length - 1, gameState.betIndex + delta));
+    if (gameState.isSpinning || gameState.freeSpinsRemaining > 0 || next === gameState.betIndex) {
+      Sound.playSfx('error');
+      return;
+    }
+    Sound.playSfx(delta > 0 ? 'betPlus' : 'betMinus');
+    gameState.betIndex = next;
     renderBet();
-  });
-  document.querySelector('[data-action="bet-plus"]').addEventListener('click', () => {
-    if (gameState.isSpinning || gameState.freeSpinsRemaining > 0) return;
-    gameState.betIndex = Math.min(gameState.betSteps.length - 1, gameState.betIndex + 1);
-    renderBet();
-  });
+  };
+  document.querySelector('[data-action="bet-minus"]').addEventListener('click', () => step(-1));
+  document.querySelector('[data-action="bet-plus"]').addEventListener('click', () => step(1));
 }
 
 // The number on Free_Spins_counter.png — the plate itself is static art.
@@ -62,6 +70,7 @@ async function applySpinResult(data) {
   renderBalance();
 
   const remaining = data.feature && data.feature.type === 'free_spins' ? data.feature.spins_remaining : 0;
+  const prevRemaining = gameState.freeSpinsRemaining;
   gameState.freeSpinsRemaining = remaining;
   // Whether this spin enters the bonus from the base game — captured before
   // setFreeSpinsMode flips the mode. Win cells (the scatters landing) play
@@ -69,6 +78,14 @@ async function applySpinResult(data) {
   const enteringBonus = document.getElementById('screen').dataset.mode !== 'freespins' && remaining > 0;
 
   playWinCells(data.winning_cells, data.line_wins, data.count_wins);
+
+  // 3+ scatters opening the bonus: the safe cracks before the blackout. (A
+  // wheel prize or a purchase brings their own cues.)
+  const scatters = (data.grid || []).flat().filter((c) => c === 'scatter').length;
+  const bought = data.popup && data.popup.type === 'buyFreeSpins';
+  if (enteringBonus && !bought && !data.wheel_of_fortune && scatters >= 3) Sound.playSfx('scatterWin');
+  // Inside the bonus the counter plate ticks down with every spin.
+  else if (!enteringBonus && remaining > 0 && remaining < prevRemaining) Sound.playSfx('fsCounter');
 
   // Wheel of Fortune runs BEFORE the bonus-mode switch: when its prize is the
   // free-spins round, the server has already added those spins to `feature`,
@@ -105,13 +122,14 @@ async function applySpinResult(data) {
 // dev.js) played through this very pipeline, so it needs no backend session.
 // That is what makes the panel usable on the deployed page, where the API
 // answers 401 until an access code is entered.
-async function runSpin(request, { dev = false } = {}) {
+async function runSpin(request, { dev = false, bought = false } = {}) {
   if (gameState.isSpinning || (!dev && !gameState.sessionId)) return;
   gameState.isSpinning = true;
 
   const spinBtn = document.querySelector('[data-action="spin"]');
   spinBtn.classList.add('is-spinning');
-  startReelLoop();
+  if (bought) Sound.playSfx('buyStart');
+  startReelLoop({ silent: bought });
 
   try {
     const data = await request();
@@ -179,7 +197,7 @@ function setupBuyBonusButton() {
     renderBet();
     const betAmount = q.bet;
     // buy_id matches the bonus_buy product in app/seed/dirty_money_mafia.py.
-    runSpin(() => Api.buyFeature(gameState.sessionId, 'free_spins_buy', betAmount));
+    runSpin(() => Api.buyFeature(gameState.sessionId, 'free_spins_buy', betAmount), { bought: true });
   });
 }
 
@@ -206,10 +224,27 @@ async function bootstrapSession() {
   }
 }
 
+// Bar buttons with a cue of their own; the rest get the plain click. SPIN
+// (spinStart), bet ± (setupBetStepper) and info (its popup) sound elsewhere.
+const BUTTON_SOUNDS = {
+  '#v3MenuBtn': 'menu',
+  '#v3AutoBtn': 'autospin',
+  '.v3-chip': 'autospin',
+  '#v3TurboBtn': 'turbo',
+  '[data-action="sound"]': 'toggle',
+};
+const BUTTONS_SOUNDED_ELSEWHERE = '[data-action="spin"], [data-action="bet-minus"], [data-action="bet-plus"], [data-action="info"]';
+
 function setupClickSounds() {
-  document.querySelectorAll('.ui-icon-btn, .ui-spin-btn').forEach((btn) => {
-    btn.addEventListener('click', () => Sound.playSfx('click'));
+  const own = new Map();
+  for (const [sel, key] of Object.entries(BUTTON_SOUNDS)) {
+    document.querySelectorAll(sel).forEach((btn) => own.set(btn, key));
+  }
+  document.querySelectorAll('.ui-icon-btn, .ui-spin-btn, .v3-chip').forEach((btn) => {
+    if (btn.matches(BUTTONS_SOUNDED_ELSEWHERE)) return;
+    btn.addEventListener('click', () => Sound.playSfx(own.get(btn) || 'click'));
   });
+  // Buy Free Spins sign: its cue is played by the dialog (buyOpen / error).
 }
 
 function setupSoundToggle() {
