@@ -271,3 +271,18 @@ body[data-var="tides2"][data-under="solid"] .screen[data-mode="fs"] .board::befo
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='%237fe6ff' fill-opacity='.075'%3E%3Cpath d='M30 10 18 32h9l-5 16 15-22h-9l6-16z'/%3E%3Cpath d='M78 58 66 80h9l-5 16 15-22h-9l6-16z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 96px 96px,
     radial-gradient(ellipse at 50% 0%, #11505f 0%, #0a3442 55%, #072631 100%);
 }
+
+/* client 2026-12-16: wheel v2 generated in ChatGPT (scripts/olympus_r3_wheel_cut.py) — all four layers share one
+   square canvas centred on the axis, so every layer simply fills the wheel box */
+.wheel { width: min(76vmin, 720px); margin-top: 0; }
+.wheel__disc img { filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .6)); }
+.wheel__pointer { left: 0; top: 0; width: 100%; height: 100%; transform: none; z-index: 3; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .55)); }
+.wheel__label b { font-size: clamp(12px, 2.5vmin, 25px); }
+.wheel__label[data-tier="grand"] b { font-size: clamp(13px, 2.8vmin, 28px); }
+.wheel__label i { font-size: clamp(11px, 2.1vmin, 21px); }
+@media (orientation: portrait) {
+  .wheel { width: 96vw; }
+  .wheel__label b { font-size: 3.3vw; } .wheel__label[data-tier="grand"] b { font-size: 3.7vw; } .wheel__label i { font-size: 2.8vw; }
+}
+/* labels across the sector, bottom towards the hub: the name over the sum */
+.wheel__label span { white-space: nowrap; }

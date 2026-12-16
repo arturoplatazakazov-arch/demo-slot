@@ -13,13 +13,13 @@
   UI.buildWheel = function (_serverSectors, prizes) {
     const box = $('wheelLabels'); box.innerHTML = '';
     SECTORS.forEach((tier, i) => {
-      const a = STEP * i, rad = a * Math.PI / 180, r = 31;
+      const a = STEP * i, rad = a * Math.PI / 180, r = 24;   // wheel v2: sectors span 21%..69% of the radius
       const d = document.createElement('div');
       d.className = 'wheel__label'; d.dataset.index = i; d.dataset.tier = tier;
       d.style.left = `${50 + r * Math.sin(rad)}%`; d.style.top = `${50 - r * Math.cos(rad)}%`;
       const s = document.createElement('span');
       s.innerHTML = `<b>${LABEL[tier]}</b><i>${prizes && prizes[tier] != null ? prizes[tier] + '×' : ''}</i>`;
-      s.style.transform = `translate(-50%, -50%) rotate(${a}deg)`;
+      s.style.transform = `translate(-50%, -50%) rotate(${a}deg)`;   // text across the sector, its bottom towards the hub
       d.appendChild(s); box.appendChild(d);
     });
   };
