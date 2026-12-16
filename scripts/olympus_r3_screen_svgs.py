@@ -25,6 +25,7 @@ def href(im, jpg=False):
 
 for state, fname in STATES.items():
     d = LAY / state
+    if not (d / "layers.json").exists(): continue      # a partial capture (e.g. only the wheel states)
     L = json.loads((d / "layers.json").read_text())
     k = 2 if L["width"] == 780 else 1
     fw, fh = L["width"] // k, L["height"] // k
