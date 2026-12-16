@@ -174,6 +174,7 @@ function buildJackpotRow() {
       plate.innerHTML = `
         <img class="jp__art" src="${ASSET_ROOT}/jackpots/${tier}.webp" alt="${name}">
         <img class="jp__v3" src="${ASSET_ROOT}/v3/jp_${tier}.png?v=7" alt="">
+        <img class="jp__desk" src="${ASSET_ROOT}/v3/jpd_${tier}.png?v=3" alt="">
         <span class="jp__name">${name}</span>
         <span class="jp__panel" style="left:${p.l * 100}%;top:${p.t * 100}%;width:${p.w * 100}%;height:${p.h * 100}%">
           <span class="jp__value" data-jp-value></span>
@@ -2548,7 +2549,7 @@ function getScreenStage() {
   return screenStage;
 }
 
-const SCREEN_V = 21;
+const SCREEN_V = 22;
 function getScreenResource(kind, variant = screenVariant()) {
   const key = `${kind}_${variant}`;
   if (!screenResourceCache[key]) {

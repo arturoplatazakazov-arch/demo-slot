@@ -231,6 +231,14 @@
       else if (phase === 'hold') { phase = 'out'; dur = rnd(1500, 3200); }
       else { phase = 'gap'; dur = rnd(1000, 6000); }
     };
+    // Простой: цикл свечения стартует только через QUIET_MS после того, как на
+    // слоте всё затихло (нет спина/раунда, превью и попапов). Монету свет
+    // освещает и во время спина (coinHold); новый спин гасит всё быстро (quench).
+    const QUIET_MS = 3000;
+    let quietSince = performance.now(); let coinHold = 0; let fastUntil = 0; let fastK = [14, 12];
+    const busy = () => (typeof gameState !== 'undefined' && gameState.isSpinning)
+      || document.body.classList.contains('is-feature-screen')
+      || document.body.classList.contains('fx-over-dim');
     let raf = 0; let last = null;
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
@@ -238,14 +246,22 @@
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
       if (!el.offsetWidth || document.body.classList.contains('lights-off')) { rig.style.display = 'none'; return; }
       rig.style.display = '';
+      if (busy()) quietSince = now;
+      const quiet = now - quietSince >= QUIET_MS;
+      // игра ожила — idle-свет гаснет (монету, пока её освещаем, не трогаем)
+      if (!quiet && now >= coinHold && (phase === 'in' || phase === 'hold')) { phase = 'out'; t0 = now; dur = 450; fastUntil = now + 1200; fastK = [6, 5]; }
+      if (phase === 'gap' && !quiet) { t0 = now; dur = 120; }   // ждём тишины; после неё — старт сразу
       let k = (now - t0) / dur;
       if (k >= 1) { next(now); k = 0; }
       const target = phase === 'in' ? ease(k) : phase === 'hold' ? 1 : phase === 'out' ? 1 - ease(k) : 0;
       // неровное «живое» мерцание вокруг цели
       const s = now / 1000;
       const flick = 0.86 + 0.09 * Math.sin(s * 0.7 + nw[0]) + 0.05 * Math.sin(s * 1.7 + nw[1]);
-      I += (target * flick - I) * Math.min(1, dt * 1.8);
-      refr += (I - refr) * Math.min(1, dt * 1.6);
+      const fast = now < fastUntil;
+      I += (target * flick - I) * Math.min(1, dt * (fast ? fastK[0] : 1.8));
+      const refrPrev = refr;
+      refr += (I - refr) * Math.min(1, dt * (fast ? fastK[1] : 1.6));
+      if (fast) refr = Math.min(refrPrev, refr, I + 0.04);   // гаснет — без подъёма и вспышки
       gain += (gainT - gain) * Math.min(1, dt * 1.2);
       // медленный дрейф источника и точки на раме
       srcA += (srcA2 - srcA) * dt * 0.25; if (Math.random() < dt * 0.25) srcA2 = under() ? Math.max(-3.1, Math.min(-2.75, srcA + rnd(-0.08, 0.08))) : Math.max(-2.5, Math.min(-1.8, srcA + rnd(-0.12, 0.12)));
@@ -292,6 +308,7 @@
       const hy = el.offsetTop + el.offsetHeight * COIL_HEAD.y;
       // луч на монеты — сам свет должен в этот момент гореть
       if (phase !== 'hold') { phase = 'in'; t0 = last || 0; dur = 500; }
+      coinHold = performance.now() + 1700;
       for (const cell of cells) {
         const r = cell.getBoundingClientRect();
         const cx = (r.left + r.width / 2 - sr.left) / k;
@@ -307,9 +324,18 @@
         setTimeout(() => { b.remove(); g.remove(); }, 3000);
       }
     };
+    // Новый спин, пока монета ещё освещена: луч и пятно гаснут за ~0.2 с.
+    const quench = () => {
+      const now = performance.now();
+      coinHold = 0; quietSince = now;
+      for (const n of lit) { if (n.isConnected) { n.classList.add('is-quick'); n.classList.remove('is-on'); } }
+      lit.length = 0;
+      if (phase === 'in' || phase === 'hold' || phase === 'out') { phase = 'out'; t0 = last || now; dur = 220; fastUntil = now + 700; fastK = [14, 12]; }
+    };
     let back = null;
     const inst = {
       illuminate,
+      quench,
       animationState: { getCurrent: () => null },
       play(clip, loop = false) {
         clearTimeout(back);
@@ -576,6 +602,7 @@
 
   VoltFx.spinStart = function spinStart() {
     if (window.Sound && Sound.stopSfx) Sound.stopSfx('coilBuzz');
+    if (ROYALE_LIGHT) { litBatch = null; for (const c of coils) if (c.inst.quench) c.inst.quench(); }
     // GDD: «нажатие спина — короткий заряд ~0.5 с»
     if (anticOn || bigOn) return;
     coilsPlay('spin');
@@ -669,7 +696,7 @@
     if (ROYALE_LIGHT) {
       const c = coils[0];
       if (!c || !c.inst.illuminate) return;
-      if (!litBatch) { litBatch = []; setTimeout(() => { const b = litBatch; litBatch = null; c.inst.illuminate(b); }, 60); }
+      if (!litBatch) { litBatch = []; setTimeout(() => { const b = litBatch; litBatch = null; if (b && b.length) c.inst.illuminate(b); }, 60); }
       litBatch.push(cellEl);
       return;
     }
@@ -957,8 +984,21 @@
 
   // V3: вместо линии — молния по периметру каждой выигрышной ячейки
   // (scripts/volt_coins_v3_cellbolt.py)
+  // Royalé: подсветка выигрышной ячейки — DOM-слой ВНУТРИ ячейки под символом
+  // (.cwl, z-index −1): свет по раме ячейки никогда не ложится поверх символа.
+  let cellLights = [];
   VoltFx.showCells = function showCells(cells) {
     VoltFx.hideLine();
+    if (ROYALE_LIGHT) {
+      cellLights = cells.map((cell) => {
+        const el = document.createElement('div');
+        el.className = 'cwl';
+        cell.prepend(el);
+        requestAnimationFrame(() => el.classList.add('is-on'));
+        return el;
+      });
+      return true;
+    }
     cellInsts = cells.map((cell) => {
       const inst = make('cellbolt', cell);
       inst.play('in', false);
@@ -971,6 +1011,11 @@
   };
 
   VoltFx.hideLine = function hideLine() {
+    for (const el of cellLights) {
+      el.classList.remove('is-on');
+      setTimeout(() => el.remove(), 300);
+    }
+    cellLights = [];
     for (const c of cellInsts) front.removeOverlay(c);
     cellInsts = [];
     if (lineInst) front.removeOverlay(lineInst);
