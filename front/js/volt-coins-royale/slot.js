@@ -43,7 +43,7 @@ const FILLER_CODES = SYMBOL_CODES.filter((code) => code !== 'coin');
 // показывается пустой эмалью с номиналом поверх, поэтому код 'coin' ведёт
 // на coin_value.
 // Версия картинок символов: поднимать при замене арта (новый уайлд — 2, слиток — 3, 4, бриллиант — 5).
-const SYM_V = 38;
+const SYM_V = 39;
 // Royalé (механика 2026-12-14): в базе монета — фишка с логотипом, БЕЗ номинала и
 // без джекпотов (symbols/coin_logo.png, fx/sym_coin_logo). Номиналы сервер присылает
 // по-прежнему (coin_multiplier), но открываются они только при входе в Hold & Win
@@ -1334,6 +1334,7 @@ function v3PopupNode(key, text, extraClass = '') {
 
 // Попап выехал: Spine-копия под узлом (если есть); handle.hide() — на выходе.
 function popFxShow(node) {
+  if (node && node._rpKey && window.RoyalPop) return RoyalPop.show(node);
   return node && node._popKey && window.VoltPop ? VoltPop.show(node._popKey, node) : null;
 }
 
@@ -1359,6 +1360,10 @@ function artPopupNode(artKey, text, extraClass = '') {
 function buildPopupNode(key, amount) {
   const cfg = POPUP_CONFIG[key] || { title: key };
   const artKey = POPUP_ART_KEY[key];
+  // Royal Coins: курсивный заголовок + плашка суммы (js/volt-coins-royale/royal-popup.js)
+  if (window.RoyalPop && artKey) {
+    return RoyalPop.node(artKey, cfg.hideAmount ? (cfg.sub || '') : formatAmount(amount), { caption: Boolean(cfg.hideAmount) });
+  }
   if (artKey && (POPUP_ART[artKey] || (window.VoltPop && VoltPop.has(artKey)))) {
     return artPopupNode(artKey, cfg.hideAmount ? (cfg.sub || '') : formatAmount(amount),
       cfg.hideAmount ? 'is-caption' : '');
@@ -1485,7 +1490,9 @@ function playJackpotAward(tier) {
       if (tier === 'grand') fx('grandDischarge');
       pushScreenDim(false);
       await wait(DIM_TRANSITION_MS);
-      if (window.VoltPop && VoltPop.has(`jp_${tier}`)) {
+      if (window.RoyalPop) {
+        node = RoyalPop.node(`jp_${tier}`, formatAmount(value * jackpotBet));
+      } else if (window.VoltPop && VoltPop.has(`jp_${tier}`)) {
         // V3, PSB №2: GRAND JACKPOT! в арте, в панели — только сумма.
         node = v3PopupNode(`jp_${tier}`, formatAmount(value * jackpotBet));
       } else if (POPUP_ART[`jp_${tier}`]) {
@@ -1536,7 +1543,25 @@ function showBuyBonusDialog({ betSteps, betIndex, costMultiplier, currency, bala
     const v3 = window.VoltPop && VoltPop.has('buy_bonus');
     node.className = v3 ? 'buy-dialog is-art is-v3pop' : POPUP_ART.buy_bonus ? 'buy-dialog is-art' : 'buy-dialog';
     const bp = POPUP_ART.buy_bonus && POPUP_ART.buy_bonus.panel;
-    if (v3) {
+    if (window.RoyalPop) {
+      // Royal Coins: курсивный заголовок, цена на плашке, ставка и ✕/✓ под ней
+      node.className = 'buy-dialog rp rp--buy';
+      node.innerHTML = `
+        <div class="rp__halo"></div>
+        <div class="rp__sub">HOLD &amp; WIN</div>
+        <div class="rp__title" style="--rp-title:17cqw"><span data-text="Buy Bonus">Buy Bonus</span></div>
+        <div class="rp__plate"><span class="buy-dialog__price" data-price></span></div>
+        <div class="buy-dialog__bet">
+          <button class="buy-dialog__step" data-step="-1" type="button" aria-label="Уменьшить ставку">−</button>
+          <span class="buy-dialog__bet-value" data-bet></span>
+          <button class="buy-dialog__step" data-step="1" type="button" aria-label="Увеличить ставку">+</button>
+        </div>
+        <div class="buy-dialog__note" data-note></div>
+        <div class="buy-dialog__actions">
+          <button class="buy-dialog__answer buy-dialog__answer--no" data-answer="0" type="button" aria-label="Отмена">✕</button>
+          <button class="buy-dialog__answer buy-dialog__answer--yes" data-answer="1" type="button" aria-label="Купить раунд">✓</button>
+        </div>`;
+    } else if (v3) {
       // V3, PSB №2: BUY BONUS · Hold'n'Win, в тёмной панели — цена и ставка,
       // ✕/✓ нарисованы в арте, поверх — прозрачные кнопки.
       const m = VoltPop.dress(node, 'buy_bonus');

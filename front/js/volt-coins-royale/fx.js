@@ -20,7 +20,7 @@
   const ROOT = 'img/volt-coins-royale/fx';
   // Версия atlas/json скелетов — поднимать при каждой пересборке fx
   // (PNG-страницы версионируются хешем в самом атласе).
-  const FX_V = 61;
+  const FX_V = 64;
   const BOX = {
     bg_desk: { x: -899, y: -437.5, width: 1798, height: 875 },
     bg_mob: { x: -465.5, y: -845, width: 931, height: 1690 },
@@ -501,6 +501,7 @@
     hitdot: [1, 0.78, 0.45], hitflare: [1, 0.94, 0.75], headdot: [1, 0.78, 0.45], headflare: [1, 0.94, 0.75],
   };
   function zap(a, b, delay = 0, clip = 'zap') {
+    if (ROYALE_LIGHT) return;   // Royalé (2026-12-17): никаких разрядов — ни от призмы, ни по раме
     if (!res.arc) return;
     const run = () => {
       const canvas = front.canvasEl;
