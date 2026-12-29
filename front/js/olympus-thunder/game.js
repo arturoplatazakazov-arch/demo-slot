@@ -58,13 +58,17 @@
       h: parseFloat(css.getPropertyValue('--design-h')) || (isPortrait() ? 1700 : 1080),
     };
     // the slot is fitted to (and centred in) the screen ABOVE the V3 bar
-    const usableH = vh - (isPortrait() ? BAR_RESERVE_PORTRAIT : BAR_RESERVE_LANDSCAPE);
+    // a page with its own UI (r4: the client's kit) reserves --ui-top / --ui-bottom itself
+    const uiTop = parseFloat(css.getPropertyValue('--ui-top'));
+    const uiBottom = parseFloat(css.getPropertyValue('--ui-bottom'));
+    const top0 = Number.isFinite(uiTop) ? uiTop : 0;
+    const usableH = vh - top0 - (Number.isFinite(uiBottom) ? uiBottom : (isPortrait() ? BAR_RESERVE_PORTRAIT : BAR_RESERVE_LANDSCAPE));
     const scale = Math.min(vw / d.w, usableH / d.h);
     document.documentElement.style.setProperty('--stage-scale', String(scale));
     // spare height (a screen taller than the canvas) is split above and below
     // so the slot sits in the middle of the screen, not glued to the top
     const spare = Math.max(0, usableH - d.h * scale);
-    document.getElementById('stage').style.top = `${Math.round(spare / 2)}px`;
+    document.getElementById('stage').style.top = `${Math.round(top0 + spare / 2)}px`;
     setArtForLayout();
     Board.relayout();
   }

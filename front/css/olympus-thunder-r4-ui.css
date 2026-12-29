@@ -1,0 +1,120 @@
+/* Olympus Thunder r4 — the client's UI kit (ui_v3), see js/olympus-thunder/r4-ui.js.
+   z-index 35: over the scene, under the dim (40), popups / wheel (45-46), Buy (50), rules (200).
+   Sizes are kit pixels times --u: desktop.png 1932x940 at 1x, mobile_tall.png 780x1688 at 2x.
+   Buttons: kit PNGs with their shadow box (120 / buy 160 / spin 208), placed by their centres. */
+
+.cu { position: fixed; inset: 0; z-index: 35; pointer-events: none; font-family: "Inter", system-ui, -apple-system, sans-serif; color: #fff; }
+.cu > * { pointer-events: auto; }
+.to-catalog-btn, #buyBtn, #buySlot { display: none !important; }
+
+/* ---------- status line ---------- */
+.cu-status {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(40 * var(--u));
+  background: linear-gradient(to bottom, rgba(2, 2, 2, .6), rgba(0, 0, 0, .17) 75%, rgba(0, 0, 0, 0));
+  display: flex; align-items: center; padding: 0 calc(177 * var(--u)) 0 calc(176 * var(--u));
+  font-size: calc(21 * var(--u)); font-weight: 300; letter-spacing: .01em; color: rgba(255, 255, 255, .92);
+  white-space: nowrap; pointer-events: none;
+}
+.cu-status__home { pointer-events: auto; position: absolute; left: calc(140 * var(--u)); top: 0; height: 100%; display: flex; align-items: center;
+  color: rgba(255, 255, 255, .55); text-decoration: none; font-size: calc(30 * var(--u)); padding: 0 calc(8 * var(--u)); }
+.cu-status__dot { margin: 0 calc(12 * var(--u)); }
+.cu-status__demo { margin-left: auto; }
+
+/* ---------- bottom bar ---------- */
+.cu-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: calc(64 * var(--u));
+  background: rgba(0, 0, 0, .65);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 calc(177 * var(--u)) 0 calc(176 * var(--u)); pointer-events: none;
+}
+.cu-bar__col { display: flex; align-items: baseline; gap: calc(12 * var(--u)); white-space: nowrap; }
+.cu-bar__lbl { font-size: calc(20 * var(--u)); font-weight: 400; letter-spacing: .02em; }
+.cu-bar__val { font-size: calc(25 * var(--u)); font-weight: 500; }
+.cu-bar__col--win { position: absolute; left: 50%; transform: translateX(-50%); gap: calc(16 * var(--u)); }
+.cu-bar__col--win .cu-bar__lbl { font-size: calc(23 * var(--u)); }
+.cu-bar__col--win .cu-bar__val { font-size: calc(33 * var(--u)); font-weight: 600; }
+
+/* ---------- buttons ---------- */
+.cu-btn {
+  position: absolute; width: calc(120 * var(--u)); height: calc(120 * var(--u));
+  margin: calc(-60 * var(--u)) 0 0 calc(-60 * var(--u));  /* left/top = the centre */
+  padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, opacity .2s ease, filter .2s ease;
+}
+.cu-btn img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.cu-btn:active { transform: scale(.93); }
+.cu-btn--buy { width: calc(160 * var(--u)); height: calc(160 * var(--u)); margin: calc(-80 * var(--u)) 0 0 calc(-80 * var(--u)); }
+.cu-btn--spin { width: calc(208 * var(--u)); height: calc(208 * var(--u)); margin: calc(-104 * var(--u)) 0 0 calc(-104 * var(--u)); }
+
+/* desktop: kit centres, x from the nearer side, y from the bottom (940) */
+.cu[data-lay="desk"] .cu-btn--buy   { left: calc(263 * var(--u)); top: calc(100% - 271 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--sound { left: calc(212 * var(--u)); top: calc(100% - 140 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--menu  { left: calc(315 * var(--u)); top: calc(100% - 140 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--plus  { left: calc(100% - 264 * var(--u)); top: calc(100% - 552 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--spin  { left: calc(100% - 264 * var(--u)); top: calc(100% - 399 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--minus { left: calc(100% - 264 * var(--u)); top: calc(100% - 248 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--turbo { left: calc(100% - 316 * var(--u)); top: calc(100% - 140 * var(--u)); }
+.cu[data-lay="desk"] .cu-btn--auto  { left: calc(100% - 213 * var(--u)); top: calc(100% - 140 * var(--u)); }
+
+/* portrait (mobile_tall, 780 x 1688) */
+.cu[data-lay="mob"]::before {  /* lower_gradient.png: the soft shade under the button row */
+  content: ''; position: absolute; left: 0; right: 0; bottom: calc(64 * var(--u)); height: calc(312 * var(--u));
+  background: url(../img/olympus-thunder/r4/ui/lower_gradient.png) center / 100% 100% no-repeat; pointer-events: none;
+}
+.cu[data-lay="mob"] .cu-status { padding: 0 calc(27 * var(--u)) 0 calc(26 * var(--u)); }
+.cu[data-lay="mob"] .cu-status__home { left: 0; }
+.cu[data-lay="mob"] .cu-bar { padding: 0 calc(35 * var(--u)) 0 calc(34 * var(--u)); }
+.cu[data-lay="mob"] .cu-bar__lbl { font-size: calc(19 * var(--u)); }
+.cu[data-lay="mob"] .cu-bar__val { font-size: calc(24 * var(--u)); font-weight: 600; }
+.cu[data-lay="mob"] .cu-bar__col--win { display: none; }
+.cu[data-lay="mob"] .cu-btn--sound { left: calc(76 * var(--u)); top: calc(120 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--menu  { left: calc(100% - 76 * var(--u)); top: calc(120 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--buy   { left: calc(96 * var(--u)); top: calc(100% - 176 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--minus { left: calc(232 * var(--u)); top: calc(100% - 176 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--spin  { left: 50%; top: calc(100% - 176 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--plus  { left: calc(100% - 232 * var(--u)); top: calc(100% - 176 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--auto  { left: calc(100% - 76 * var(--u)); top: calc(100% - 228 * var(--u)); }
+.cu[data-lay="mob"] .cu-btn--turbo { left: calc(100% - 76 * var(--u)); top: calc(100% - 124 * var(--u)); }
+
+/* ---------- states ---------- */
+.cu-btn .cu-snd--off { display: none; }
+.cu-btn--sound.is-muted .cu-snd.cu-snd--on { display: none; }
+.cu-btn--sound.is-muted .cu-snd.cu-snd--off { display: block; }
+
+/* on: the kit's yellow (Buy Bonus) as a ring around the disc */
+.cu-btn::after {
+  content: ''; position: absolute; left: 50%; top: 48.5%; width: 74%; height: 74%; transform: translate(-50%, -50%);
+  border-radius: 50%; box-shadow: 0 0 0 calc(4 * var(--u)) #ffcd2b, 0 0 calc(18 * var(--u)) rgba(255, 205, 43, .55);
+  opacity: 0; transition: opacity .2s ease; pointer-events: none;
+}
+.cu-btn.is-active::after, .cu-btn--auto.is-open::after { opacity: 1; }
+
+/* the round is busy / free spins: what cannot be pressed fades */
+body.is-busy .cu-btn--buy, body.is-busy .cu-btn--plus, body.is-busy .cu-btn--minus,
+.screen[data-mode="fs"] ~ .cu .cu-btn--buy, .screen[data-mode="fs"] ~ .cu .cu-btn--plus, .screen[data-mode="fs"] ~ .cu .cu-btn--minus {
+  opacity: .4; pointer-events: none;
+}
+
+/* spin: the arrows turn while a round plays */
+.cu-btn--spin.is-rotating .cu-spin__img { animation: cu-turn .7s linear infinite; }
+@keyframes cu-turn { to { transform: rotate(360deg); } }
+.cu-spin__count {
+  position: absolute; left: 50%; top: 48.5%; transform: translate(-50%, -50%);
+  min-width: calc(64 * var(--u)); height: calc(64 * var(--u)); padding: 0 calc(10 * var(--u)); box-sizing: border-box;
+  border-radius: calc(32 * var(--u)); background: #2d2d34; color: #ffcd2b;
+  font: 700 calc(30 * var(--u)) / calc(64 * var(--u)) 'Inter', sans-serif; text-align: center; pointer-events: none;
+}
+.cu-btn--spin.has-count .cu-spin__img { filter: none; }
+
+/* autoplay counts */
+.cu-chips { position: absolute; display: flex; gap: calc(12 * var(--u)); }
+.cu-chips[hidden] { display: none; }
+.cu-chips .v3-chip {
+  width: calc(88 * var(--u)); height: calc(88 * var(--u)); border-radius: 50%; padding: 0;
+  border: calc(3 * var(--u)) solid rgba(160, 160, 166, .9); background: rgba(45, 45, 52, .9); color: #fff;
+  font: 600 calc(28 * var(--u)) 'Inter', sans-serif; cursor: pointer;
+  box-shadow: 0 calc(4 * var(--u)) calc(10 * var(--u)) rgba(0, 0, 0, .35);
+}
+.cu-chips .v3-chip.is-active { border-color: #ffcd2b; color: #ffcd2b; }
+.cu[data-lay="desk"] .cu-chips { flex-direction: column-reverse; right: calc(58 * var(--u)); bottom: calc(196 * var(--u)); }  /* a column right of + / Spin / - */
+.cu[data-lay="mob"] .cu-chips { flex-direction: column-reverse; right: calc(32 * var(--u)); bottom: calc(1688 * var(--u) - 1404 * var(--u)); }

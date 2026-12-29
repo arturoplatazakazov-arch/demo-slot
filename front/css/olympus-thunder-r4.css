@@ -1,0 +1,52 @@
+/* Olympus Thunder · Round 4 — the scene under the client's UI kit (css/olympus-thunder-r4-ui.css).
+   Desktop: the kit keeps the sides below ~1/3 of the height for its buttons (left: Buy / sound / menu,
+   right: + / Spin / - / turbo / auto), so the right column now ends above the + button:
+   GRAND over a row of the three small plates (as on the phone), the win moves to the bar (WIN),
+   free spins left show on the Spin button. */
+
+@media (orientation: landscape) {
+  body[data-var="tides2"] .jackpots {
+    left: 1556px; top: 126px; width: 344px; height: auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-areas: "grand grand grand" "major minor mini"; gap: 8px;
+  }
+  body[data-var="tides2"] .jp { width: auto !important; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+  body[data-var="tides2"] .jp[data-tier="grand"] { grid-area: grand; height: 100px; }
+  body[data-var="tides2"] .jp[data-tier="major"] { grid-area: major; }
+  body[data-var="tides2"] .jp[data-tier="minor"] { grid-area: minor; }
+  body[data-var="tides2"] .jp[data-tier="mini"]  { grid-area: mini; }
+  body[data-var="tides2"] .jp:not([data-tier="grand"]) .jp__name,
+  body[data-var="tides2"] .jp:not([data-tier="grand"]) .jp__val { position: static; transform: none; line-height: .9; }
+  body[data-var="tides2"] .jp:not([data-tier="grand"]) .jp__name { font-size: 14px !important; letter-spacing: .03em; margin-top: 6px; }
+  body[data-var="tides2"] .jp:not([data-tier="grand"]) .jp__val { font-size: 23px !important; margin-top: -6px; }
+
+  /* small plates: smaller meander corners, so the corners stay clear of the title */
+  body[data-var="tides2"] .jp:not([data-tier="grand"]) {
+    background:
+      var(--jp-corner-tl) left 4px top 4px / 13px 13px no-repeat, var(--jp-corner-tr) right 4px top 4px / 13px 13px no-repeat,
+      var(--jp-corner-bl) left 4px bottom 4px / 13px 13px no-repeat, var(--jp-corner-br) right 4px bottom 4px / 13px 13px no-repeat,
+      linear-gradient(180deg, #164452 0%, #0c2b36 55%, #08202a 100%);
+    border-width: 2px; box-shadow: inset 0 0 0 2px #0a2028, inset 0 0 0 3px #b8862c, 0 6px 16px rgba(0, 0, 0, .45);
+    padding: 4px 0;
+  }
+
+  /* the win is in the bar now */
+  body[data-var="tides2"] .win-plate { display: none !important; }
+
+  /* free spins: TOTAL MULTIPLIER (the biggest plate) on top of the column, the jackpots right under it;
+     the column starts higher so it still ends above the + button */
+  body[data-var="tides2"] .screen[data-mode="fs"] .medallion { left: 1556px; top: 20px; width: 344px; height: 132px; }
+  body[data-var="tides2"] .screen[data-mode="fs"] .jackpots { top: 164px; }
+  body[data-var="tides2"] .screen[data-mode="fs"] .fs-counter { display: none !important; }
+}
+
+/* free spins left — a badge on the Spin button (in place of the autoplay count) */
+.cu-fs { display: none; }
+.screen[data-mode="fs"] ~ .cu[data-lay="desk"] .cu-fs {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; left: 50%; top: 48.5%; transform: translate(-50%, -50%);
+  width: calc(104 * var(--u)); height: calc(104 * var(--u)); border-radius: 50%; background: #2d2d34; pointer-events: none;
+  box-shadow: 0 0 0 calc(4 * var(--u)) #ffcd2b;
+}
+.cu-fs b { font: 700 calc(40 * var(--u)) / 1 'Inter', sans-serif; color: #ffcd2b; }
+.cu-fs i { font: 600 calc(12 * var(--u)) / 1.1 'Inter', sans-serif; font-style: normal; letter-spacing: .06em; color: #fff; margin-top: calc(3 * var(--u)); text-align: center; }
+.screen[data-mode="fs"] ~ .cu[data-lay="desk"] .cu-spin__count { display: none; }
