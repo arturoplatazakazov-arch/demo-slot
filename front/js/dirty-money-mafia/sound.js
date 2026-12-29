@@ -7,6 +7,10 @@
 // The first src of an event is the default; the rest are alternatives from the
 // same pack (v2's combined cues — BONUS_Enter/Exit, WHEEL_Start/Prize — are
 // offered as variants of the granular Extended ones the game hooks into).
+// Suno fanfares (sound/dirty-money-mafia/suno/) go first in their event while
+// the set is being made — local until the whole set is ready. The Suno
+// music loops are cut on whole bars with an equal-power seam and carry a
+// LAME gapless tag (encoder delay/padding), so <audio loop> wraps without a gap.
 // Not hooked anywhere: WHEEL_Tick (WHEEL_Spin already carries the ticks) and
 // WIN_Cashloop (the game has no count-up).
 const DM = 'sound/dirty-money-mafia/';
@@ -51,9 +55,9 @@ window.Sound = SoundKit.create({
     // --- Выигрыши ---
     smallWin: { group: 'Выигрыши', label: 'Сумма выигрыша (без попапа)', src: [dm('UI_Winpresent'), dm('WIN_Line')] },
     lineWin: { group: 'Выигрыши', label: 'Показ линии (несколько линий)', src: [dm('WIN_Line')] },
-    bigWin: { group: 'Выигрыши', label: 'BIG WIN', src: [dm('WIN_Bigwin')] },
-    megaWin: { group: 'Выигрыши', label: 'MEGA WIN', src: [dm('WIN_Megawin')] },
-    epicWin: { group: 'Выигрыши', label: 'EPIC WIN', src: [dm('WIN_Epicwin')] },
+    bigWin: { group: 'Выигрыши', label: 'BIG WIN', src: [dm('suno/WIN_Bigwin_suno_a'), dm('suno/WIN_Bigwin_suno_b'), dm('WIN_Bigwin')] },
+    megaWin: { group: 'Выигрыши', label: 'MEGA WIN', src: [dm('suno/WIN_Megawin_suno_a'), dm('suno/WIN_Megawin_suno_b'), dm('WIN_Megawin')] },
+    epicWin: { group: 'Выигрыши', label: 'EPIC WIN', src: [dm('suno/WIN_Epicwin_suno_a'), dm('suno/WIN_Epicwin_suno_b'), dm('WIN_Epicwin')] },
 
     // --- Фриспины ---
     bonusEnter: { group: 'Фриспины', label: 'Переход в бонус (затемнение)', src: [dm('TRANSITION_BaseToFreespins'), dm('BONUS_Enter')] },
@@ -92,9 +96,11 @@ window.Sound = SoundKit.create({
 
     // --- Музыка (трек + эмбиент слоем) ---
     base: { kind: 'music', group: 'Музыка', label: 'База',
-      src: [`${dm('MUSIC_Base')} + ${dm('AMBIENT_Base')}${AMB}`, dm('MUSIC_Base'), dm('AMBIENT_Base')] },
+      src: [`${dm('suno/MUSIC_Base_suno')} + ${dm('AMBIENT_Base')}${AMB}`, dm('suno/MUSIC_Base_suno'),
+        `${dm('MUSIC_Base')} + ${dm('AMBIENT_Base')}${AMB}`, dm('MUSIC_Base'), dm('AMBIENT_Base')] },
     bonus: { kind: 'music', group: 'Музыка', label: 'Фриспины',
-      src: [`${dm('MUSIC_Bonus')} + ${dm('AMBIENT_Bonus')}${AMB}`, dm('MUSIC_Bonus'), dm('AMBIENT_Bonus')] },
+      src: [`${dm('suno/MUSIC_Bonus_suno')} + ${dm('AMBIENT_Bonus')}${AMB}`, dm('suno/MUSIC_Bonus_suno'),
+        `${dm('MUSIC_Bonus')} + ${dm('AMBIENT_Bonus')}${AMB}`, dm('MUSIC_Bonus'), dm('AMBIENT_Bonus')] },
     wheel: { kind: 'music', group: 'Музыка', label: 'Колесо фортуны', src: [dm('MUSIC_Wheel')] },
   },
 });
