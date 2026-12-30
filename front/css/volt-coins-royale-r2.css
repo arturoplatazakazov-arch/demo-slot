@@ -3515,3 +3515,19 @@ html body.v3m .prism-glass { left: 271.5px; top: calc(963px + var(--ex)); width:
 /* r2: пирамида острее — по Brand Vision выше относительно основания */
 html body.v3d .prism-glass { left: 216px; width: 228px; }
 html body.v3m .prism-glass { left: 283.5px; width: 160px; }
+
+/* r3 — единая рисовка по правкам партнёров (2026-12-30): заголовок ROYALÉ + COINS (Cinzel, монета вместо O)
+   3361x389; постамент фронтальный 454x1333 (v3/coil_*.png), пирамида 1120x1278 (v3/prism_glass.png) */
+html body.v3d .logo { left: 536px; top: 64px; width: 860px; height: 100px; }
+html body.v3m .logo { left: 33.5px; top: calc(52px + var(--ex)); width: 660px; height: 76px; }
+html body.v3d .coil--left { left: 220px; top: 505px; width: 220px; height: 462px; }
+html body.v3d .prism-glass { left: 205px; top: 226px; width: 250px; height: 285px; }
+html body.v3m .coil--left { left: 288.5px; top: calc(1135px + var(--ex)); width: 150px; height: 315px; }
+html body.v3m .prism-glass { left: 273.5px; top: calc(935px + var(--ex)); width: 180px; height: 205px; }
+/* r3 моби-джекпоты: плашки из тех же материалов, что десктоп (scripts/volt_coins_royale_jp_mob.py),
+   название слева впечатано, окно суммы справа от разделителя 0.46 */
+html body.v3m .jp--grand, html body.v3m .jp--major, html body.v3m .jp--minor, html body.v3m .jp--mini { --pl: .475; --pw: .49; --pt: .14; --ph: .72; --fs: .40; }
+html body.v3m .jp--grand { --fs: .34; }
+html body.v3m .jp.is-art.jp--mini { --h: 36.9px; top: calc(229px + var(--ex)); }
+html body.v3m .jp.is-art.jp--grand .jp__value { color: #24170a; text-shadow: 0 1px 0 rgba(255, 244, 210, 0.8); }
+html body.v3m .logo { left: 63.5px; width: 600px; height: 69px; top: calc(56px + var(--ex)); }

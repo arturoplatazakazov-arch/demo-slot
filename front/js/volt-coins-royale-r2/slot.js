@@ -43,7 +43,7 @@ const FILLER_CODES = SYMBOL_CODES.filter((code) => code !== 'coin');
 // показывается пустой эмалью с номиналом поверх, поэтому код 'coin' ведёт
 // на coin_value.
 // Версия картинок символов: поднимать при замене арта (новый уайлд — 2, слиток — 3, 4, бриллиант — 5).
-const SYM_V = 40;
+const SYM_V = 41;
 // Royalé (механика 2026-12-14): в базе монета — фишка с логотипом, БЕЗ номинала и
 // без джекпотов (symbols/coin_logo.png, fx/sym_coin_logo). Номиналы сервер присылает
 // по-прежнему (coin_multiplier), но открываются они только при входе в Hold & Win
@@ -173,8 +173,8 @@ function buildJackpotRow() {
       plate.style.aspectRatio = `${art.w} / ${art.h}`;
       plate.innerHTML = `
         <img class="jp__art" src="${ASSET_ROOT}/jackpots/${tier}.webp" alt="${name}">
-        <img class="jp__v3" src="${ASSET_ROOT}/v3/jp_${tier}.png?v=7" alt="">
-        <img class="jp__desk" src="${ASSET_ROOT}/v3/jpd_${tier}.png?v=3" alt="">
+        <img class="jp__v3" src="${ASSET_ROOT}/v3/jp_${tier}.png?v=8" alt="">
+        <img class="jp__desk" src="${ASSET_ROOT}/v3/jpd_${tier}.png?v=4" alt="">
         <span class="jp__name">${name}</span>
         <span class="jp__panel" style="left:${p.l * 100}%;top:${p.t * 100}%;width:${p.w * 100}%;height:${p.h * 100}%">
           <span class="jp__value" data-jp-value></span>
@@ -2428,11 +2428,11 @@ function layoutBg() {
 }
 
 function setBackground() {
-  const bgSrc = `${ASSET_ROOT}/v3/${isMobileLayout() ? 'bg_mob' : 'bg_desk'}.jpg?v=r2`;
+  const bgSrc = `${ASSET_ROOT}/v3/${isMobileLayout() ? 'bg_mob' : 'bg_desk'}.jpg?v=r3b`;
   const bg = document.getElementById('bgLayer');
   if (!bg.src.endsWith(bgSrc)) bg.src = bgSrc;
   // V3: катушки из макета (левая и правая — разные картинки, без зеркала)
-  const coils = { coilLeft: isMobileLayout() ? 'v3/coil_m.png?v=11' : 'v3/coil_l.png?v=11', coilRight: 'v3/coil_r.png' };
+  const coils = { coilLeft: isMobileLayout() ? 'v3/coil_m.png?v=13' : 'v3/coil_l.png?v=13', coilRight: 'v3/coil_r.png' };
   for (const [id, src] of Object.entries(coils)) {
     const el = document.getElementById(id);
     if (el && !el.src.endsWith(src)) el.src = `${ASSET_ROOT}/${src}`;
@@ -2574,7 +2574,7 @@ function getScreenStage() {
   return screenStage;
 }
 
-const SCREEN_V = 23;
+const SCREEN_V = 24;
 function getScreenResource(kind, variant = screenVariant()) {
   const key = `${kind}_${variant}`;
   if (!screenResourceCache[key]) {
@@ -2620,7 +2620,7 @@ function showSpineScreen(kind, { dark = false, onFrame = null, autoCloseMs = 0 }
     };
     root.classList.toggle('is-dark', dark);
     const setBg = () => {
-      const src = `${ASSET_ROOT}/${isMobileLayout() ? 'v3/bg_mob' : 'v3/bg_desk'}.jpg?v=r2`;
+      const src = `${ASSET_ROOT}/${isMobileLayout() ? 'v3/bg_mob' : 'v3/bg_desk'}.jpg?v=r3b`;
       root.style.setProperty('--fs-bg', `url("${new URL(src, location.href).href}")`);
     };
     const onResize = () => {

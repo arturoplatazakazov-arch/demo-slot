@@ -1,4 +1,4 @@
-animation.png?v=9018d435
+animation.png?v=c7d22f38
 size:2030,1005
 filter:Linear,Linear
 pma:true
@@ -8,11 +8,11 @@ sil
 bounds:514,0,446,381
 shFB
 bounds:962,0,354,350
-tile
+lit
 bounds:1318,0,354,350
 shFA
 bounds:1674,0,354,350
-lit
+tile
 bounds:0,514,354,350
 shock
 bounds:356,514,256,256
@@ -26,11 +26,11 @@ llit
 bounds:1500,514,295,139
 shLB
 bounds:0,866,295,139
-star8
+glow
 bounds:297,866,128,128
 star
 bounds:427,866,128,128
-glow
+star8
 bounds:557,866,128,128
 chip
 bounds:687,866,72,72
