@@ -1,0 +1,119 @@
+/* Olympus Thunder r4 — feature screens (client round 3, item 1): 15 FREE SPINS, SUPER FREE SPINS, +5 FREE SPINS,
+   BONUS TOTAL with the final multiplier. Styled like the approved wheel v2 and the jackpot plates:
+   the wheel's own rim + bolt pointer as a medallion (img/olympus-thunder/r4/feature/medal_ring.webp),
+   a cream GRAND-style plate with the meander corners, lettering by fonts only. js/olympus-thunder/r4-feature.js */
+
+.fx4 {
+  position: fixed; inset: 0; z-index: 47; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: radial-gradient(ellipse at 50% 45%, rgba(2, 12, 20, .35) 0%, rgba(2, 8, 14, .72) 70%);
+  --D: min(44vmin, 470px);                 /* medallion */
+  --c-disc1: #1f7397; --c-disc2: #0b3346; --c-disc3: #04141c;   /* free spins: the deep sapphire of the wheel */
+  --c-ray: rgba(120, 210, 255, .16); --c-glow: rgba(110, 210, 255, .75);
+  --c-title: #0d3d66;
+}
+.fx4[hidden] { display: none; }
+.fx4[data-kind="super"] { --c-disc1: #7b3fc8; --c-disc2: #35136a; --c-disc3: #12052a; --c-ray: rgba(210, 160, 255, .16); --c-glow: rgba(200, 140, 255, .8); --c-title: #5a1a96; }
+.fx4[data-kind="total"] { --c-ray: rgba(255, 214, 110, .18); --c-glow: rgba(255, 205, 90, .75); --c-title: #b0101f; }
+.fx4[data-kind="more"] { --D: min(32vmin, 340px); }
+@media (orientation: portrait) {
+  .fx4 { --D: min(64vw, 470px); }
+  .fx4[data-kind="more"] { --D: min(48vw, 340px); }
+}
+
+.fx4__stack { position: relative; display: flex; flex-direction: column; align-items: center; }
+
+/* light rays behind the medallion */
+.fx4__rays {
+  position: absolute; left: 50%; top: calc(var(--D) * .5); width: calc(var(--D) * 2.6); height: calc(var(--D) * 2.6);
+  translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, var(--c-ray) 0deg 5deg, transparent 9deg 18deg, var(--c-ray) 22deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 58%); mask: radial-gradient(circle, #000 18%, transparent 58%);
+  animation: fx4-spin 30s linear infinite;
+}
+@keyframes fx4-spin { to { rotate: 360deg; } }
+
+/* the medallion: own disc + the wheel rim on top */
+.fx4__medal { position: relative; width: var(--D); height: var(--D); scale: .2; opacity: 0; }
+.fx4__disc {
+  position: absolute; inset: 14.6%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, var(--c-disc1) 0%, var(--c-disc2) 55%, var(--c-disc3) 100%);
+  box-shadow: inset 0 0 calc(var(--D) * .08) rgba(0, 0, 0, .8), 0 0 calc(var(--D) * .25) var(--c-glow);
+  overflow: hidden;
+}
+/* faint bolt pattern on the disc, as on the grid underlay */
+.fx4__disc::before {
+  content: ''; position: absolute; inset: 0; opacity: .9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='%237fe6ff' fill-opacity='.09'%3E%3Cpath d='M30 10 18 32h9l-5 16 15-22h-9l6-16z'/%3E%3Cpath d='M78 58 66 80h9l-5 16 15-22h-9l6-16z'/%3E%3C/g%3E%3C/svg%3E") 0 0 / calc(var(--D) * .2) calc(var(--D) * .2);
+}
+.fx4__ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 calc(var(--D) * .03) calc(var(--D) * .05) rgba(0, 0, 0, .7)); }
+.fx4__in { position: absolute; inset: 14.6%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+
+/* gold lettering, the same recipe as the round-3 popups */
+.fx4 .g {
+  font-family: 'Cinzel', serif; font-weight: 900; line-height: .9; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff6cf 8%, #ffd34d 52%, #b86a00 96%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 #3a1a00) drop-shadow(0 0 2px #3a1a00) drop-shadow(0 0 18px rgba(255, 200, 80, .55));
+}
+.fx4__num { font-size: calc(var(--D) * .36); }
+.fx4__num.is-long { font-size: calc(var(--D) * .27); }
+.fx4__lbl { font: 900 calc(var(--D) * .046)/1.15 'Cinzel', serif; letter-spacing: .1em; color: #bfeaff; text-shadow: 0 2px 0 #000; margin-bottom: calc(var(--D) * .02); }
+.fx4[data-kind="super"] .fx4__lbl { color: #e6ccff; }
+.fx4__lbl:empty { display: none; }
+
+/* the plate: cream like GRAND, meander corners, title (+ sum on the total) */
+.fx4__plate {
+  position: relative; margin-top: calc(var(--D) * -.07); z-index: 2; min-width: calc(var(--D) * 1.2); box-sizing: border-box;
+  padding: calc(var(--D) * .045) calc(var(--D) * .14); border-radius: calc(var(--D) * .03);
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--D) * .01);
+  border: calc(var(--D) * .009) solid #f2c94c;
+  box-shadow: inset 0 0 0 calc(var(--D) * .008) #6b4300, inset 0 0 0 calc(var(--D) * .013) #ffd76a, 0 0 calc(var(--D) * .06) rgba(255, 205, 80, .55), 0 calc(var(--D) * .02) calc(var(--D) * .05) rgba(0, 0, 0, .6);
+  --cs: calc(var(--D) * .065); --co: calc(var(--D) * .016);
+  background:
+    var(--jp-corner-tl) left var(--co) top var(--co) / var(--cs) var(--cs) no-repeat, var(--jp-corner-tr) right var(--co) top var(--co) / var(--cs) var(--cs) no-repeat,
+    var(--jp-corner-bl) left var(--co) bottom var(--co) / var(--cs) var(--cs) no-repeat, var(--jp-corner-br) right var(--co) bottom var(--co) / var(--cs) var(--cs) no-repeat,
+    linear-gradient(180deg, #fff8e6 0%, #f7e7bd 60%, #ecd193 100%);
+  translate: 0 30%; opacity: 0;
+}
+.fx4__title { font: 900 calc(var(--D) * .115)/1 'Cinzel', serif; letter-spacing: .05em; color: var(--c-title); white-space: nowrap;
+  text-shadow: 0 1px 0 #ffe9a8, 0 2px 0 rgba(90, 40, 0, .35); }
+.fx4__title small { display: block; font-size: .5em; letter-spacing: .3em; text-align: center; margin-bottom: .12em; }
+.fx4__sum { font: 900 calc(var(--D) * .15)/1 'Arial Black', 'Helvetica Neue', Arial, sans-serif; color: #2a1600; white-space: nowrap; }
+.fx4__sum:empty { display: none; }
+.fx4[data-kind="more"] .fx4__title { font-size: calc(var(--D) * .13); }
+
+/* the rule line under the plate */
+.fx4__sub { margin-top: calc(var(--D) * .07); font: 900 calc(var(--D) * .062)/1.2 'Cinzel', serif; letter-spacing: .14em; color: #ffd76a;
+  text-align: center; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, .8); opacity: 0; }
+.fx4__sub:empty { display: none; }
+.fx4__hint { position: absolute; left: 0; right: 0; bottom: 9vh; text-align: center; font: 600 13px/1 'Cinzel', serif; letter-spacing: .2em; color: #eafcff;
+  text-shadow: 0 1px 2px #000; opacity: 0; transition: opacity .4s; }
+.fx4.can-close .fx4__hint { opacity: .85; animation: fx4-blink 1.6s ease-in-out infinite; }
+.fx4[data-kind="more"] .fx4__hint { display: none; }
+@keyframes fx4-blink { 50% { opacity: .35; } }
+
+/* in */
+.fx4.is-in .fx4__rays { animation: fx4-spin 30s linear infinite, fx4-fade .8s ease .15s forwards; }
+.fx4.is-in .fx4__medal { animation: fx4-medal .75s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+.fx4.is-in .fx4__plate { animation: fx4-plate .5s cubic-bezier(.2, 1.3, .4, 1) .45s forwards; }
+.fx4.is-in .fx4__sub { animation: fx4-fade .5s ease .8s forwards; }
+.fx4.is-in .fx4__num { animation: fx4-punch .5s ease .55s; }
+@keyframes fx4-medal { 0% { scale: .2; opacity: 0; rotate: -25deg; } 60% { opacity: 1; } 100% { scale: 1; opacity: 1; rotate: 0deg; } }
+@keyframes fx4-plate { to { translate: 0 0; opacity: 1; } }
+@keyframes fx4-fade { to { opacity: 1; } }
+@keyframes fx4-punch { 40% { scale: 1.18; } }
+/* the ring breathes its light while the screen waits */
+.fx4.can-close .fx4__disc { animation: fx4-glow 1.8s ease-in-out infinite; }
+@keyframes fx4-glow { 50% { box-shadow: inset 0 0 calc(var(--D) * .08) rgba(0, 0, 0, .8), 0 0 calc(var(--D) * .4) var(--c-glow); } }
+/* out */
+.fx4.is-out { transition: opacity .45s ease, scale .45s ease; opacity: 0; scale: 1.08; }
+
+/* sparks around the medallion */
+.fx4__sparks { position: absolute; left: 50%; top: calc(var(--D) * .5); width: 0; height: 0; pointer-events: none; }
+.fx4__sparks i { position: absolute; width: calc(var(--D) * .02); height: calc(var(--D) * .02); border-radius: 50%; background: #fff6cf;
+  box-shadow: 0 0 8px 3px var(--c-glow); opacity: 0; }
+.fx4.is-in .fx4__sparks i { animation: fx4-spark 2.4s ease-out infinite; animation-delay: var(--d); }
+@keyframes fx4-spark {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--D) * .5)) scale(.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--D) * .95)) scale(.2); }
+}
