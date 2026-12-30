@@ -43,7 +43,7 @@ const FILLER_CODES = SYMBOL_CODES.filter((code) => code !== 'coin');
 // показывается пустой эмалью с номиналом поверх, поэтому код 'coin' ведёт
 // на coin_value.
 // Версия картинок символов: поднимать при замене арта (новый уайлд — 2, слиток — 3, 4, бриллиант — 5).
-const SYM_V = 41;
+const SYM_V = 42;
 // Royalé (механика 2026-12-14): в базе монета — фишка с логотипом, БЕЗ номинала и
 // без джекпотов (symbols/coin_logo.png, fx/sym_coin_logo). Номиналы сервер присылает
 // по-прежнему (coin_multiplier), но открываются они только при входе в Hold & Win
@@ -2574,7 +2574,7 @@ function getScreenStage() {
   return screenStage;
 }
 
-const SCREEN_V = 24;
+const SCREEN_V = 25;
 function getScreenResource(kind, variant = screenVariant()) {
   const key = `${kind}_${variant}`;
   if (!screenResourceCache[key]) {

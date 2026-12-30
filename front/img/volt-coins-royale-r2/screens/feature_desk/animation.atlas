@@ -1,4 +1,4 @@
-animation.png?v=352e59c5
+animation.png?v=12e20c4c
 size:1999,982
 filter:Linear,Linear
 pma:true
@@ -9,13 +9,13 @@ bounds:482,0,480,640
 card_grand
 bounds:964,0,480,640
 c_x5
-bounds:1446,0,143,144
+bounds:1446,0,143,147
 c_mini
-bounds:1591,0,143,144
+bounds:1591,0,143,147
 c_x15
-bounds:1736,0,143,144
+bounds:1736,0,143,147
 c_logo
-bounds:1881,0,116,117
+bounds:1881,0,116,119
 d_values
 bounds:0,642,340,109
 t_grand

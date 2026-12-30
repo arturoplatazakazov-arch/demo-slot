@@ -3531,3 +3531,8 @@ html body.v3m .jp--grand { --fs: .34; }
 html body.v3m .jp.is-art.jp--mini { --h: 36.9px; top: calc(229px + var(--ex)); }
 html body.v3m .jp.is-art.jp--grand .jp__value { color: #24170a; text-shadow: 0 1px 0 rgba(255, 244, 210, 0.8); }
 html body.v3m .logo { left: 63.5px; width: 600px; height: 69px; top: calc(56px + var(--ex)); }
+/* r3.1 (правки юзера): призма −15 % по высоте (низ на месте), GRAND меньше */
+html body.v3d .prism-glass { top: 269px; height: 242px; }
+html body.v3m .prism-glass { top: calc(966px + var(--ex)); height: 174px; }
+html body.v3d .jp.is-art.jp--grand { --w: 290px; --h: 108px; width: 290px; height: 108px; left: 1405px; top: 214px; }
+html body.v3m .jp.is-art.jp--grand { --w: 280px; --h: 66.2px; width: 280px; left: 223.5px; top: calc(159px + var(--ex)); }
