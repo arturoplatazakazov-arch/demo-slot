@@ -57,7 +57,7 @@ window.Sound = SoundKit.create({
     lineWin: { group: 'Выигрыши', label: 'Показ линии (несколько линий)', src: [dm('WIN_Line')] },
     bigWin: { group: 'Выигрыши', label: 'BIG WIN', src: [dm('suno/WIN_Bigwin_suno_a'), dm('suno/WIN_Bigwin_suno_b'), dm('WIN_Bigwin')] },
     megaWin: { group: 'Выигрыши', label: 'MEGA WIN', src: [dm('suno/WIN_Megawin_suno_a'), dm('suno/WIN_Megawin_suno_b'), dm('WIN_Megawin')] },
-    epicWin: { group: 'Выигрыши', label: 'EPIC WIN', src: [dm('suno/WIN_Epicwin_suno_a'), dm('suno/WIN_Epicwin_suno_b'), dm('WIN_Epicwin')] },
+    epicWin: { group: 'Выигрыши', label: 'EPIC WIN', src: [dm('suno/WIN_Epicwin_suno_h'), dm('suno/WIN_Epicwin_suno_a'), dm('suno/WIN_Epicwin_suno_b'), dm('WIN_Epicwin')] },
 
     // --- Фриспины ---
     bonusEnter: { group: 'Фриспины', label: 'Переход в бонус (затемнение)', src: [dm('TRANSITION_BaseToFreespins'), dm('BONUS_Enter')] },
